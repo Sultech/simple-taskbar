@@ -8,6 +8,7 @@ src/prefs/applicationClickActionDialog.js
 src/prefs/intellihideDialog.js
 src/prefs/applicationGroupingDialog.js
 src/prefs/applicationHoverAnimationDialog.js
+src/prefs/applicationIconPreview.js
 src/prefs/applicationIconsGroup.js
 src/prefs/defaultPanelIconSizing.js
 src/prefs/applicationInteractionGroup.js
@@ -17,10 +18,11 @@ src/prefs/focusedAppDialog.js
 src/prefs/pinnedApplicationBehaviorDialog.js
 src/prefs/dockAppearanceGroup.js
 src/prefs/dynamicTransparencyDialog.js
-src/prefs/floatingPanelRow.js
+src/prefs/panelShapeRows.js
 src/prefs/dockBehaviorGroup.js
 src/prefs/bottomHotEdgeGroup.js
 src/prefs/locationsGroup.js
+src/prefs/locationsPreview.js
 src/prefs/panelAppearancePage.js
 src/prefs/panelPreferenceRows.js
 src/prefs/overviewBehaviorDialog.js
@@ -43,11 +45,10 @@ src/prefs/taskbarBehaviorGroup.js
 src/prefs/windowPreviewDialog.js
 src/prefs/windowDodgeGroup.js
 src/prefs/windowSwitchingGroup.js
-src/prefs/generalPage.js
+src/prefs/featuresSection.js
 src/prefs/appGridGroup.js
-src/prefs/choiceCards.js
 src/prefs/fileManagerGroup.js
-src/prefs/panelSettingsHubs.js
+src/prefs/panelSubpages.js
 src/startMenu/startMenuController.js
 src/startMenu/startMenuCategorySidebar.js
 src/startMenu/startMenuAppMenu.js

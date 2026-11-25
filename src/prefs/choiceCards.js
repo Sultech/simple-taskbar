@@ -4,16 +4,15 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 
-import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
-
-const CARD_WIDTH = 80;
-const CARD_HEIGHT = 50;
-const SCREEN_INSET = 2;
-const SCREEN_RADIUS = 6;
-const BAR_THICKNESS = 8;
-const PANEL_THICKNESS = 5;
+const CARD_WIDTH = 140;
+const CARD_HEIGHT = 88;
+const SCREEN_INSET = 5;
+const SCREEN_RADIUS = 8;
+const RING_WIDTH = 3;
+const BAR_THICKNESS = 10;
+const PANEL_THICKNESS = 6;
 const SHORT_BAR_LENGTH_RATIO = 0.5;
-const FLOATING_GAP = 4;
+const FLOATING_GAP = 5;
 const CARD_SPACING = 12;
 const WINDOWS_XP_BLUE = [0.14, 0.37, 0.86];
 const WINDOWS_XP_GREEN = [0.24, 0.6, 0.24];
@@ -89,21 +88,32 @@ function drawScreen(cr, width, height, palette, drawContent) {
     const screen = screenBounds(width, height);
     const foreground = rgb(palette.foreground);
     roundedRectangle(cr, screen.x, screen.y, screen.width, screen.height, SCREEN_RADIUS);
-    setColor(cr, foreground, 0.06);
+    setColor(cr, foreground, 0.08);
     cr.fillPreserve();
     cr.save();
     cr.clip();
-    drawContent(screen, foreground, rgb(palette.accent));
+    roundedRectangle(cr, screen.x + screen.width * 0.28, screen.y + screen.height * 0.3,
+        screen.width * 0.44, screen.height * 0.4, 3);
+    setColor(cr, foreground, 0.12);
+    cr.fill();
+    const highlight = palette.selected
+        ? rgb(palette.accent)
+        : foreground.map(channel => 0.5 + (channel - 0.5) * 0.6);
+    drawContent(screen, foreground, highlight);
     cr.restore();
-    roundedRectangle(cr, screen.x, screen.y, screen.width, screen.height, SCREEN_RADIUS);
     if (palette.selected) {
+        const inset = RING_WIDTH / 2;
+        roundedRectangle(cr, inset, inset, width - RING_WIDTH, height - RING_WIDTH,
+            SCREEN_RADIUS + SCREEN_INSET - inset);
         setColor(cr, rgb(palette.accent));
-        cr.setLineWidth(2.5);
+        cr.setLineWidth(RING_WIDTH);
+        cr.stroke();
     } else {
-        setColor(cr, foreground, 0.45);
-        cr.setLineWidth(1.5);
+        roundedRectangle(cr, screen.x + 0.5, screen.y + 0.5, screen.width - 1, screen.height - 1, SCREEN_RADIUS);
+        setColor(cr, foreground, 0.15);
+        cr.setLineWidth(1);
+        cr.stroke();
     }
-    cr.stroke();
 }
 
 function drawBar(cr, screen, edge, color, shape) {
@@ -111,28 +121,19 @@ function drawBar(cr, screen, edge, color, shape) {
     fillRectangle(cr, barRectangle(screen, edge, shape), color, 1, rounded ? BAR_THICKNESS / 2 : 0);
 }
 
-export function drawTaskbarEdge(edge, getShape = () => ({short: false, floating: false})) {
+function drawTaskbarEdge(edge, getShape = () => ({short: false, floating: false})) {
     return (cr, width, height, palette) => drawScreen(cr, width, height, palette, (screen, _foreground, accent) => {
         drawBar(cr, screen, edge, accent, getShape());
     });
 }
 
-export function drawDockEdge(edge, panelEdge, getShape) {
+function drawDockEdge(edge, panelEdge, getShape) {
     return (cr, width, height, palette) => drawScreen(cr, width, height, palette, (screen, foreground, accent) => {
         const panel = panelEdge();
         if (panel !== edge)
             fillRectangle(cr, edgeRectangle(screen, panel, PANEL_THICKNESS), foreground, 0.3);
         drawBar(cr, screen, edge, accent, getShape());
     });
-}
-
-export function edgeChoices(drawForEdge) {
-    return [
-        {value: 'top', label: _('Top'), draw: drawForEdge('top')},
-        {value: 'bottom', label: _('Bottom'), draw: drawForEdge('bottom')},
-        {value: 'left', label: _('Left'), draw: drawForEdge('left')},
-        {value: 'right', label: _('Right'), draw: drawForEdge('right')},
-    ];
 }
 
 export function drawTaskbarMode(cr, width, height, palette) {
@@ -184,11 +185,13 @@ export function drawWindows10Mode(cr, width, height, palette) {
     });
 }
 
-export function addChoiceCards(group, {choices, columns = 0, onSelected, connectSettings}) {
+export function addChoiceCards(group, {choices, columns, onSelected, connectSettings}) {
     const styleManager = Adw.StyleManager.get_default();
-    const container = columns
-        ? new Gtk.Grid({column_spacing: CARD_SPACING, row_spacing: CARD_SPACING, column_homogeneous: true})
-        : new Adw.WrapBox({child_spacing: CARD_SPACING, line_spacing: CARD_SPACING, justify: Adw.JustifyMode.FILL});
+    const container = new Gtk.Grid({
+        column_spacing: CARD_SPACING,
+        row_spacing: CARD_SPACING,
+        column_homogeneous: true,
+    });
     const cards = new Map();
     let firstButton = null;
     let syncing = false;
@@ -211,16 +214,13 @@ export function addChoiceCards(group, {choices, columns = 0, onSelected, connect
         const content = new Gtk.Box({
             orientation: Gtk.Orientation.VERTICAL,
             spacing: 8,
-            margin_top: 10,
-            margin_bottom: 10,
+            margin_top: 4,
+            margin_bottom: 4,
         });
         content.append(area);
         const labelWidget = new Gtk.Label({
             label,
             justify: Gtk.Justification.CENTER,
-            wrap: true,
-            max_width_chars: 10,
-            css_classes: ['caption-heading'],
         });
         content.append(labelWidget);
 
@@ -228,6 +228,7 @@ export function addChoiceCards(group, {choices, columns = 0, onSelected, connect
             child: content,
             group: firstButton,
             hexpand: true,
+            css_classes: ['simple-taskbar-thumbnail'],
         });
         firstButton ??= button;
         area.set_draw_func((widget, cr, width, height) => {
@@ -244,10 +245,7 @@ export function addChoiceCards(group, {choices, columns = 0, onSelected, connect
                 onSelected(value);
         });
         cards.set(value, {button, area, label: labelWidget});
-        if (columns)
-            container.attach(button, index % columns, Math.floor(index / columns), 1, 1);
-        else
-            container.append(button);
+        container.attach(button, index % columns, Math.floor(index / columns), 1, 1);
     }
     group.add(container);
     syncSelection();
@@ -265,6 +263,5 @@ export function addChoiceCards(group, {choices, columns = 0, onSelected, connect
             cards.get(value).button.active = true;
             syncing = false;
         },
-        redraw,
     };
 }

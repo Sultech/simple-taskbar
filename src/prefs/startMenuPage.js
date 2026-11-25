@@ -21,6 +21,7 @@ import {
     getStartIconDisplayName,
     StartIconChooserDialog,
 } from './startIconChooser.js';
+import {bindPanelLabels} from './panelLabels.js';
 import {axisPanelPositions} from './panelPositionChoices.js';
 import {activePanelPosition} from '../shared/panelPositionUtils.js';
 import {SettingsSubpage} from './settingsSubpage.js';
@@ -46,8 +47,7 @@ import {addStartMenuFoldersGroup} from './startMenuFoldersGroup.js';
 export function addStartMenuPage({
     window,
     page: startMenuPage,
-    taskbarPage,
-    dockPage,
+    section,
     settings,
     connectSettings,
     extensionPath,
@@ -55,11 +55,7 @@ export function addStartMenuPage({
     blurMyShellPanelBlurEnabled,
     blurMyShellPopupBlurEnabled,
 }) {
-    const startButtonHubGroup = new Adw.PreferencesGroup({
-        title: _('Start Button'),
-    });
-    startMenuPage.add(startButtonHubGroup);
-    const startButtonSubpage = new SettingsSubpage(window, startButtonHubGroup, {
+    const startButtonSubpage = new SettingsSubpage(window, section, {
         title: _('Start Button Options'),
         subtitle: _('Alignment, padding, icon, and separator'),
         iconName: 'start-here-symbolic',
@@ -70,27 +66,6 @@ export function addStartMenuPage({
         description: _('Configure the optional Start menu.'),
     });
     startMenuPage.add(startMenuHubGroup);
-
-    const showRequestedPage = () => {
-        const target = settings.get_string('target-prefs-page');
-        if (target)
-            window.pop_subpage();
-        if (target === 'start-menu')
-            window.set_visible_page(startMenuPage);
-        else if (target === 'taskbar')
-            window.set_visible_page(taskbarPage);
-        else if (target === 'dock')
-            window.set_visible_page(dockPage);
-
-        if (target)
-            settings.set_string('target-prefs-page', '');
-    };
-    connectSettings(
-        settings,
-        'changed::target-prefs-page',
-        showRequestedPage
-    );
-    showRequestedPage();
 
     const startButtonAlignmentGroup = startButtonSubpage.addGroup({
         title: _('Start Button Alignment'),
@@ -372,27 +347,27 @@ export function addStartMenuPage({
         onElevenChanged(callback);
         spotlightSwitch.connect('notify::active', callback);
     };
-    const menuOptionsSubpage = new SettingsSubpage(window, startMenuHubGroup, {
+    const menuOptionsSubpage = new SettingsSubpage(window, section, {
         title: _('Start Menu Options'),
         subtitle: _('Configure Start Menu content and behavior'),
         iconName: 'view-grid-symbolic',
     });
-    const menuAppearanceSubpage = new SettingsSubpage(window, startMenuHubGroup, {
+    const menuAppearanceSubpage = new SettingsSubpage(window, section, {
         title: _('Start Menu Appearance'),
         subtitle: _('Configure the Start Menu theme and transparency'),
         iconName: 'preferences-color-symbolic',
     });
-    const foldersSubpage = new SettingsSubpage(window, startMenuHubGroup, {
+    const foldersSubpage = new SettingsSubpage(window, section, {
         title: _('Folder Shortcuts'),
         subtitle: _('Choose which folders appear beside the Settings icon'),
         iconName: 'folder-symbolic',
     });
-    const contextMenuSubpage = new SettingsSubpage(window, startMenuHubGroup, {
+    const contextMenuSubpage = new SettingsSubpage(window, section, {
         title: _('Start Button Context Menu'),
         subtitle: _('Choose which shortcuts appear in the Start button’s context menu'),
         iconName: 'open-menu-symbolic',
     });
-    const keyboardSubpage = new SettingsSubpage(window, startMenuHubGroup, {
+    const keyboardSubpage = new SettingsSubpage(window, section, {
         title: _('Keyboard Shortcuts'),
         subtitle: _('Configure Start menu shortcuts'),
         iconName: 'preferences-desktop-keyboard-shortcuts-symbolic',
@@ -455,8 +430,11 @@ export function addStartMenuPage({
     const runningIndicatorsSwitch = createSwitchRow(settings, {
         key: 'start-menu-running-indicators',
         title: _('Show Running App Indicators'),
-        subtitle: _('Show taskbar-style indicators below running application icons'),
     });
+    bindPanelLabels(settings, connectSettings, [[runningIndicatorsSwitch, 'subtitle', [
+        _('Show taskbar-style indicators below running application icons'),
+        _('Show panel-style indicators below running application icons'),
+    ]]]);
     startMenuOptionsGroup.add(recommendedAppsSwitch);
     startMenuOptionsGroup.add(powerOptionsSwitch);
     startMenuOptionsGroup.add(openAllAppsSwitch);

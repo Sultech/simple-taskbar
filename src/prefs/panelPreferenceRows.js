@@ -1,44 +1,57 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
+import Adw from 'gi://Adw';
+import Gtk from 'gi://Gtk';
+
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {
     addColorRow,
-    addComboRow,
     addSwitchRow,
     addToggleChoiceRow,
     createSwitchRow,
 } from './preferencesWidgets.js';
 import {createDynamicTransparencyOptionsButton} from './dynamicTransparencyDialog.js';
+import {usesLightAppearance} from './barAppearancePreview.js';
+import {bindPanelLabels, panelLabel} from './panelLabels.js';
+import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
-import {PANEL_SCROLL_ACTION} from '../shared/interactionActions.js';
-
-function blockedSubtitle(blocked, blockedText, text) {
-    return blocked ? blockedText : text;
-}
 
 export function addThemeRows(group, settings, connectSettings, {
     keyPrefix,
-    followSubtitle,
+    followTooltip,
     themeTitle,
     onFollowChanged,
 }) {
     const followSwitch = createSwitchRow(settings, {
         key: `${keyPrefix}panel-theme-follow-system`,
         title: _('Follow System Theme'),
-        subtitle: followSubtitle,
     });
-    group.add(followSwitch);
+    followSwitch.tooltip_text = followTooltip;
+    group.add(addIcon(followSwitch, 'preferences-desktop-appearance-symbolic'));
     const themeRow = addToggleChoiceRow(group, settings, {
         key: `${keyPrefix}panel-theme`,
-        title: themeTitle,
+        title: panelLabel(settings, themeTitle),
         subtitle: _('Choose the colour scheme when system matching is off'),
         choices: [
             {value: 'light', label: _('Light')},
             {value: 'dark', label: _('Dark')},
         ],
     }, connectSettings);
+    bindPanelLabels(settings, connectSettings, [[themeRow, 'title', themeTitle]]);
+    const style = Adw.StyleManager.get_default();
+    const themeIcon = new Gtk.Image();
+    themeRow.add_prefix(themeIcon);
+    const syncThemeIcon = () => {
+        themeIcon.icon_name = usesLightAppearance(settings, keyPrefix, style.dark)
+            ? 'weather-clear-symbolic'
+            : 'weather-clear-night-symbolic';
+    };
+    connectSettings(style, 'notify::dark', syncThemeIcon);
+    for (const key of ['panel-theme-follow-system', 'panel-theme'])
+        connectSettings(settings, 'changed::' + keyPrefix + key, syncThemeIcon);
+    syncThemeIcon();
     followSwitch.connect('notify::active', widget => {
         if (widget.active)
             settings.set_boolean(`${keyPrefix}custom-panel-color-enabled`, false);
@@ -49,19 +62,18 @@ export function addThemeRows(group, settings, connectSettings, {
 
 export function addTransparencyRows(group, settings, connectSettings, {
     keyPrefix,
-    switchSubtitle,
+    switchTooltip,
     optionsTitle,
     addAfterSwitch = () => {},
     onChanged,
 }) {
     const levelSubtitle = _('0% is opaque and 100% is fully transparent');
-    const dynamicSubtitle = _('Adjust transparency according to the selected window state');
     const switchRow = createSwitchRow(settings, {
         key: `${keyPrefix}transparency-enabled`,
         title: _('Enable Transparency'),
-        subtitle: switchSubtitle,
     });
-    group.add(switchRow);
+    bindPanelLabels(settings, connectSettings, [[switchRow, 'tooltip_text', switchTooltip]]);
+    group.add(addIcon(switchRow, 'simple-taskbar-transparency-symbolic'));
     addAfterSwitch();
     const levelRow = addSliderRow(group, settings, {
         key: `${keyPrefix}transparency-level`,
@@ -71,6 +83,7 @@ export function addTransparencyRows(group, settings, connectSettings, {
         lower: 0,
         upper: 100,
     }, connectSettings);
+    addIcon(levelRow, 'simple-taskbar-transparency-symbolic');
     const optionsButton = createDynamicTransparencyOptionsButton(settings, {
         title: optionsTitle,
         behaviorKey: `${keyPrefix}transparency-dynamic-behavior`,
@@ -81,19 +94,20 @@ export function addTransparencyRows(group, settings, connectSettings, {
     const {row: dynamicRow, toggle: dynamicToggle} = addSwitchRow(group, settings, {
         key: `${keyPrefix}transparency-on-unmaximized`,
         title: _('Dynamic Transparency'),
-        subtitle: dynamicSubtitle,
         addSuffix: row => row.add_suffix(optionsButton),
     });
+    dynamicRow.tooltip_text = _('Adjust transparency according to the selected window state');
+    addIcon(dynamicRow, 'view-restore-symbolic');
     switchRow.connect('notify::active', onChanged);
     dynamicToggle.connect('notify::active', onChanged);
     return {
         sync(available, blocked, blockedText) {
             switchRow.sensitive = available && !blocked;
-            switchRow.subtitle = blockedSubtitle(blocked, blockedText, switchSubtitle);
-            levelRow.sensitive = available && !blocked && switchRow.active;
-            levelRow.subtitle = blockedSubtitle(blocked, blockedText, levelSubtitle);
+            switchRow.subtitle = blocked ? blockedText : '';
+            levelRow.visible = switchRow.active && !blocked;
+            levelRow.sensitive = available;
             dynamicRow.sensitive = available && !blocked;
-            dynamicRow.subtitle = blockedSubtitle(blocked, blockedText, dynamicSubtitle);
+            dynamicRow.subtitle = blocked ? blockedText : '';
             optionsButton.sensitive = available && !blocked && dynamicToggle.active;
         },
     };
@@ -104,7 +118,7 @@ export function addCustomColorRows(group, settings, connectSettings, {
     switchTitle,
     colorTitle,
     gradientTitle,
-    gradientSubtitle,
+    gradientTooltip,
     gradientColorTitle,
     gradientDirectionTitle,
     textColorTitle,
@@ -114,45 +128,57 @@ export function addCustomColorRows(group, settings, connectSettings, {
     const enabledKey = `${keyPrefix}custom-panel-color-enabled`;
     const gradientKey = `${keyPrefix}custom-panel-gradient-enabled`;
     const followKey = `${keyPrefix}panel-theme-follow-system`;
-    const switchSubtitle = _('Use a chosen color instead of the light or dark theme color');
     const colorSwitch = createSwitchRow(settings, {
         key: enabledKey,
-        title: switchTitle,
-        subtitle: switchSubtitle,
+        title: panelLabel(settings, switchTitle),
     });
-    group.add(colorSwitch);
+    colorSwitch.tooltip_text = _('Use a chosen color instead of the light or dark theme color');
+    group.add(addIcon(colorSwitch, 'color-select-symbolic'));
     const colorRow = addColorRow(group, settings, {
         key: `${keyPrefix}custom-panel-color`,
-        title: colorTitle,
+        title: panelLabel(settings, colorTitle),
     }, connectSettings);
+    addIcon(colorRow, 'color-select-symbolic');
     const gradientSwitch = createSwitchRow(settings, {
         key: gradientKey,
-        title: gradientTitle,
-        subtitle: gradientSubtitle,
+        title: panelLabel(settings, gradientTitle),
     });
-    group.add(gradientSwitch);
+    group.add(addIcon(gradientSwitch, 'applications-graphics-symbolic'));
     const gradientColorRow = addColorRow(group, settings, {
         key: `${keyPrefix}custom-panel-gradient-color`,
-        title: gradientColorTitle,
+        title: panelLabel(settings, gradientColorTitle),
     }, connectSettings);
+    addIcon(gradientColorRow, 'color-select-symbolic');
     const gradientDirectionRow = addToggleChoiceRow(group, settings, {
         key: `${keyPrefix}custom-panel-gradient-direction`,
-        title: gradientDirectionTitle,
-        subtitle: _('Choose how the gradient flows'),
+        title: panelLabel(settings, gradientDirectionTitle),
         choices: [
             {value: 'vertical', label: _('Vertical')},
             {value: 'horizontal', label: _('Horizontal')},
         ],
     }, connectSettings);
+    gradientDirectionRow.tooltip_text = _('Choose how the gradient flows');
+    addIcon(gradientDirectionRow, 'object-flip-horizontal-symbolic');
     const textColorRow = addToggleChoiceRow(group, settings, {
         key: `${keyPrefix}panel-theme`,
-        title: textColorTitle,
-        subtitle: textColorSubtitle,
+        title: panelLabel(settings, textColorTitle),
+        subtitle: panelLabel(settings, textColorSubtitle),
         choices: [
             {value: 'dark', label: _('White')},
             {value: 'light', label: _('Black')},
         ],
     }, connectSettings);
+    addIcon(textColorRow, 'format-text-bold-symbolic');
+    bindPanelLabels(settings, connectSettings, [
+        [colorSwitch, 'title', switchTitle],
+        [colorRow, 'title', colorTitle],
+        [gradientSwitch, 'title', gradientTitle],
+        [gradientSwitch, 'tooltip_text', gradientTooltip],
+        [gradientColorRow, 'title', gradientColorTitle],
+        [gradientDirectionRow, 'title', gradientDirectionTitle],
+        [textColorRow, 'title', textColorTitle],
+        [textColorRow, 'subtitle', textColorSubtitle],
+    ]);
     colorSwitch.connect('notify::active', widget => {
         if (widget.active && settings.get_boolean(followKey))
             settings.set_boolean(followKey, false);
@@ -167,7 +193,7 @@ export function addCustomColorRows(group, settings, connectSettings, {
             const gradientEnabled = enabled && settings.get_boolean(gradientKey);
             const usable = available && !blocked;
             colorSwitch.sensitive = usable;
-            colorSwitch.subtitle = blockedSubtitle(blocked, blockedText, switchSubtitle);
+            colorSwitch.subtitle = blocked ? blockedText : '';
             gradientSwitch.visible = enabled;
             gradientSwitch.sensitive = usable && enabled;
             gradientColorRow.visible = gradientEnabled;
@@ -178,86 +204,21 @@ export function addCustomColorRows(group, settings, connectSettings, {
             colorRow.sensitive = usable && enabled;
             textColorRow.visible = enabled;
             textColorRow.sensitive = usable && enabled;
-            textColorRow.subtitle = blockedSubtitle(blocked, blockedText, textColorSubtitle);
         },
     };
 }
 
-export function addBordersGroup(page, settings, {keyPrefix, subtitle}) {
-    const group = page.addGroup({
-        title: _('Borders'),
-        description: _('Choose whether to show a border in light and dark themes'),
-    });
-    group.add(createSwitchRow(settings, {
-        key: `${keyPrefix}panel-border-enabled`,
-        title: _('Show Border in Dark Mode'),
-        subtitle,
-    }));
-    group.add(createSwitchRow(settings, {
-        key: `${keyPrefix}panel-border-light-enabled`,
-        title: _('Show Border in Light Mode'),
-        subtitle,
-    }));
+export function addBordersGroup(page, settings, connectSettings, {keyPrefix, tooltip}) {
+    const {group, add} = addCardGroup(page, {title: _('Borders')});
+    const labels = [];
+    for (const [key, title, iconName] of [
+        ['panel-border-enabled', _('Show Border in Dark Mode'), 'weather-clear-night-symbolic'],
+        ['panel-border-light-enabled', _('Show Border in Light Mode'), 'weather-clear-symbolic'],
+    ]) {
+        const row = createSwitchRow(settings, {key: keyPrefix + key, title});
+        labels.push([row, 'tooltip_text', tooltip]);
+        add(addIcon(row, iconName));
+    }
+    bindPanelLabels(settings, connectSettings, labels);
     return group;
-}
-
-export function addPanelScrollGroup(page, settings, connectSettings, {
-    title,
-    description,
-    actionKey,
-    actionSubtitle,
-    delayKey,
-    delaySubtitle,
-    isAvailable = () => true,
-}) {
-    const group = page.addGroup({title, description});
-    const actionRow = addComboRow(group, settings, {
-        key: actionKey,
-        title: _('Scroll Action'),
-        subtitle: actionSubtitle,
-        choices: getPanelScrollActionChoices(),
-    }, connectSettings);
-    const delayRow = addSliderRow(group, settings, {
-        key: delayKey,
-        unit: 'ms',
-        title: _('Scroll Delay'),
-        subtitle: delaySubtitle,
-        lower: 5,
-        upper: 250,
-        step: 5,
-    }, connectSettings);
-    group.add(createSwitchRow(settings, {
-        key: 'panel-scroll-ignore-natural',
-        title: _('Ignore Natural Scrolling'),
-        subtitle: _('Use traditional scrolling on the taskbar, the Dock, window previews, the volume icon and Quick Settings sliders'),
-    }));
-    const sync = () => {
-        const available = isAvailable();
-        actionRow.sensitive = available;
-        delayRow.sensitive = available && settings.get_string(actionKey) !== PANEL_SCROLL_ACTION.DO_NOTHING;
-    };
-    connectSettings(settings, `changed::${actionKey}`, sync);
-    sync();
-    return {group, sync};
-}
-
-export function getPanelScrollActionChoices() {
-    return [
-        {
-            value: PANEL_SCROLL_ACTION.SWITCH_WORKSPACE,
-            label: _('Switch Workspace'),
-        },
-        {
-            value: PANEL_SCROLL_ACTION.CYCLE_WINDOWS,
-            label: _('Cycle Windows'),
-        },
-        {
-            value: PANEL_SCROLL_ACTION.CHANGE_VOLUME,
-            label: _('Change Volume'),
-        },
-        {
-            value: PANEL_SCROLL_ACTION.DO_NOTHING,
-            label: _('Do Nothing'),
-        },
-    ];
 }

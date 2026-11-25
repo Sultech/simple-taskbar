@@ -14,7 +14,8 @@ import {
     createSwitchRow,
 } from './preferencesWidgets.js';
 import {addWindowDodgeGroup} from './windowDodgeGroup.js';
-import {addPanelScrollGroup} from './panelPreferenceRows.js';
+import {bindPanelLabels} from './panelLabels.js';
+import {addCardGroup, addIcon} from './panelShapeRows.js';
 
 export function addTaskbarBehaviorGroup({
     visibilityPage,
@@ -22,12 +23,13 @@ export function addTaskbarBehaviorGroup({
     settings,
     connectSettings,
     isolateMonitorsSwitch,
+    previewTheme,
 }) {
     const panelAutoHideSwitch = createSwitchRow(settings, {
         key: 'panel-autohide-enabled',
         title: _('Auto-hide Taskbar'),
-        subtitle: _('Reveal the taskbar when the pointer reaches its screen edge'),
     });
+    panelAutoHideSwitch.tooltip_text = _('Reveal the taskbar when the pointer reaches its screen edge');
     addWindowDodgeGroup(
         visibilityPage,
         settings,
@@ -39,75 +41,47 @@ export function addTaskbarBehaviorGroup({
             autoHideKeys: AUTO_HIDE_SETTINGS,
             positionKey: 'panel-position',
             autohideSwitch: panelAutoHideSwitch,
-            visibilityTitle: _('Taskbar Auto-hide and Window Dodge'),
-            visibilityDescription: _(
-                'Choose when the taskbar hides and how it is revealed'
-            ),
-            dodgeSubtitle: _(
-                'Hide the taskbar when a qualifying window overlaps it'
-            ),
-            modeSubtitle: _(
-                'Choose which windows make the taskbar hide'
-            ),
-            pointerRevealSubtitle: _(
-                'Let the pointer reveal the hidden taskbar at its screen edge'
-            ),
+            visibilityTitle: [_('Taskbar Auto-hide and Window Dodge'), _('Panel Auto-hide and Window Dodge')],
+            visibilityDescription: [_('Choose when the taskbar hides and how it is revealed'), _('Choose when the panel hides and how it is revealed')],
+            dodgeSubtitle: [_('Hide the taskbar when a qualifying window overlaps it'), _('Hide the panel when a qualifying window overlaps it')],
+            modeSubtitle: [_('Choose which windows make the taskbar hide'), _('Choose which windows make the panel hide')],
+            pointerRevealSubtitle: [_('Let the pointer reveal the hidden taskbar at its screen edge'), _('Let the pointer reveal the hidden panel at its screen edge')],
             timingDescriptions: {
-                reveal: _(
-                    'Choose how quickly the pointer brings the taskbar back'
-                ),
-                revealMode: _(
-                    'Choose when the taskbar appears at the screen edge'
-                ),
-                hide: _('Choose how soon the taskbar hides again'),
-                hideDelay: _(
-                    'How long the taskbar waits after the pointer leaves, in milliseconds'
-                ),
+                reveal: [_('Choose how quickly the pointer brings the taskbar back'), _('Choose how quickly the pointer brings the panel back')],
+                revealMode: [_('Choose when the taskbar appears at the screen edge'), _('Choose when the panel appears at the screen edge')],
+                hide: [_('Choose how soon the taskbar hides again'), _('Choose how soon the panel hides again')],
+                hideDelay: [_('How long the taskbar waits after the pointer leaves, in milliseconds'), _('How long the panel waits after the pointer leaves, in milliseconds')],
             },
             edgeReveal: {
                 key: 'edge-reveal-enabled',
-                title: _('Limit Reveal to Taskbar Edge'),
-                subtitle: _('Only reveal a dynamic or floating taskbar when the pointer reaches its edge'),
+                title: [_('Limit Reveal to Taskbar Edge'), _('Limit Reveal to Panel Edge')],
+                subtitle: [
+                    _('Only reveal a dynamic or floating taskbar when the pointer reaches its edge'),
+                    _('Only reveal a dynamic or floating panel when the pointer reaches its edge'),
+                ],
                 isAvailable: () => taskbarGeometryEnabled(settings),
                 changedKeys: TASKBAR_GEOMETRY_KEYS,
             },
+            dock: false,
+            previewTheme,
             connectSettings,
         }
     );
 
-    addPanelScrollGroup(behaviorPage, settings, connectSettings, {
-        title: _('Taskbar Scroll'),
-        description: _('Configure scrolling over empty taskbar space'),
-        actionKey: 'workspace-scroll-action',
-        actionSubtitle: _('Action used when scrolling over empty taskbar space'),
-        delayKey: 'workspace-scroll-delay',
-        delaySubtitle: _('Minimum delay between taskbar scroll actions in milliseconds'),
-    });
-
-    const panelNotificationGroup = behaviorPage.addGroup({
-        title: _('Taskbar Menus and Notifications'),
-        description: _(
-            'Configure taskbar menu activation and notification banner placement'
-        ),
-    });
+    const menus = addCardGroup(behaviorPage, {title: _('Menus and Notifications')});
     const panelMenuClickOnlySwitch = createSwitchRow(settings, {
         key: 'panel-menu-click-only',
         title: _('Taskbar Menus Require Click'),
-        subtitle: _('Switch between clock, system, and tray menus only when clicked'),
     });
-    panelNotificationGroup.add(panelMenuClickOnlySwitch);
+    panelMenuClickOnlySwitch.tooltip_text = _('Switch between clock, system, and tray menus only when clicked');
+    menus.add(addIcon(panelMenuClickOnlySwitch, 'open-menu-symbolic'));
 
     const notificationBannerSwitch = createSwitchRow(settings, {
         key: 'notification-banner-bottom-end',
         title: _('Taskbar-aligned Notification Banners'),
-        subtitle: _('Follow the taskbar edge and the clock position'),
     });
-    panelNotificationGroup.add(notificationBannerSwitch);
-
-    const behaviorGroup = behaviorPage.addGroup({
-        title: _('Taskbar Behavior'),
-        description: _('Choose the task manager and which monitors show the taskbar'),
-    });
+    notificationBannerSwitch.tooltip_text = _('Follow the taskbar edge and the clock position');
+    menus.add(addIcon(notificationBannerSwitch, 'preferences-system-notifications-symbolic'));
 
     const allTaskManagerApps = Gio.AppInfo.get_all();
     const taskManagerApps = allTaskManagerApps
@@ -136,13 +110,12 @@ export function addTaskbarBehaviorGroup({
             label: _('Automatic Fallback'),
         });
     }
-    addComboRow(
-        behaviorGroup,
+    const taskManagerRow = addComboRow(
+        menus,
         settings,
         {
             key: 'task-manager-app',
             title: _('Task Manager Application'),
-            subtitle: _('Application opened from the taskbar context menu'),
             choices: taskManagerApps,
             initialValue: effectiveTaskManager ?? configuredTaskManager,
             configureDropDown: dropDown => {
@@ -158,13 +131,34 @@ export function addTaskbarBehaviorGroup({
         },
         connectSettings
     );
+    taskManagerRow.tooltip_text = _('Application opened from the taskbar context menu');
+    addIcon(taskManagerRow, 'preferences-system-symbolic');
 
+    const monitors = addCardGroup(behaviorPage, {title: _('Monitors')});
     const multiMonitorPanelsSwitch = createSwitchRow(settings, {
         key: 'multi-monitor-panels',
         title: _('Show Taskbar on All Monitors'),
-        subtitle: _('Show Activities, applications, clock, and system menu on every monitor'),
     });
-    behaviorGroup.add(multiMonitorPanelsSwitch);
+    multiMonitorPanelsSwitch.tooltip_text = _('Show Activities, applications, clock, and system menu on every monitor');
+    monitors.add(addIcon(multiMonitorPanelsSwitch, 'video-joined-displays-symbolic'));
+    bindPanelLabels(settings, connectSettings, [
+        [panelAutoHideSwitch, 'title', [_('Auto-hide Taskbar'), _('Auto-hide Panel')]],
+        [panelAutoHideSwitch, 'tooltip_text', [
+            _('Reveal the taskbar when the pointer reaches its screen edge'),
+            _('Reveal the panel when the pointer reaches its screen edge'),
+        ]],
+        [panelMenuClickOnlySwitch, 'title', [_('Taskbar Menus Require Click'), _('Panel Menus Require Click')]],
+        [notificationBannerSwitch, 'title', [_('Taskbar-aligned Notification Banners'), _('Panel-aligned Notification Banners')]],
+        [notificationBannerSwitch, 'tooltip_text', [
+            _('Follow the taskbar edge and the clock position'),
+            _('Follow the panel edge and the clock position'),
+        ]],
+        [taskManagerRow, 'tooltip_text', [
+            _('Application opened from the taskbar context menu'),
+            _('Application opened from the panel context menu'),
+        ]],
+        [multiMonitorPanelsSwitch, 'title', [_('Show Taskbar on All Monitors'), _('Show Panel on All Monitors')]],
+    ]);
     const syncMonitorIsolationSensitivity = () => {
         isolateMonitorsSwitch.sensitive =
             settings.get_boolean('multi-monitor-panels');

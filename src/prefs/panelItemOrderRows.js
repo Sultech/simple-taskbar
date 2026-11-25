@@ -1,26 +1,23 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
-import Adw from 'gi://Adw';
-
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {addCardGroup} from './panelShapeRows.js';
+
 export function addItemOrderGroups(page, description) {
-    const groups = new Map([
-        ['left', new Adw.PreferencesGroup({
+    return new Map([
+        ['left', addCardGroup(page, {
             title: _('Left Items'),
             description,
         })],
-        ['center', new Adw.PreferencesGroup({
+        ['center', addCardGroup(page, {
             title: _('Center Items'),
         })],
-        ['right', new Adw.PreferencesGroup({
+        ['right', addCardGroup(page, {
             title: _('Right Items'),
         })],
     ]);
-    for (const group of groups.values())
-        page.add(group);
-    return groups;
 }
 
 export function connectItemMoveButtons(rows, moveItem) {

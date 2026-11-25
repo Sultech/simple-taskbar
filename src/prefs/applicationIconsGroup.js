@@ -31,7 +31,9 @@ import {createNotificationBadgeOptionsButton} from './notificationBadgeDialog.js
 import {
     createRunningIndicatorReserveOptionsButton,
 } from './runningIndicatorReserveDialog.js';
+import {addApplicationIconPreview} from './applicationIconPreview.js';
 import {addApplicationInteractionGroup} from './applicationInteractionGroup.js';
+import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 import {
     MAX_ICON_EDGE_PADDING,
@@ -66,11 +68,8 @@ function addApplicationIconControls({
     positionKey = 'panel-position',
     edgePaddingSubtitle,
 }) {
-    const group = page.addGroup({
-        title: _('Application Icon Appearance'),
-        description: _('Adjust icon size, spacing, and hover/focus effects'),
-    });
-    groups.push(group);
+    const group = addCardGroup(page, {title: _('Application Icon Appearance')});
+    groups.push(group.group);
 
     const defaultPanelSizing = settings.isDefaultPanelWindows
         ? createDefaultPanelIconSizingRows(settings, connectSettings)
@@ -109,7 +108,6 @@ function addApplicationIconControls({
         {
             key: 'icon-spacing',
             title: _('Icon Spacing'),
-            subtitle: _('Space between application icons'),
             lower: 0,
             upper: 16,
         },
@@ -136,7 +134,6 @@ function addApplicationIconControls({
         {
             key: 'taskbar-highlight-style',
             title: _('Hover and Focus Effect'),
-            subtitle: _('Choose the effect used by application icons'),
             choices: [
                 {
                     value: TASKBAR_HIGHLIGHT_STYLE.GLASS,
@@ -153,7 +150,7 @@ function addApplicationIconControls({
     );
     const syncClassicOptionsSensitivity = () => {
         const enabled = !settings.get_boolean('windows-xp-theme-enabled');
-        group.sensitive = enabled;
+        group.group.sensitive = enabled;
         highlightStyleRow.sensitive = enabled &&
             !settings.get_boolean('windows-10-theme-enabled');
         classicOptionsButton.sensitive = enabled;
@@ -176,7 +173,6 @@ function addApplicationIconControls({
             key: 'app-alignment',
             getValue: () => panelApplicationAlignment(settings),
             title: _('Icon Alignment'),
-            subtitle: _('Choose the application icon alignment'),
             choices: panelPositions.slice(0, 2),
             choicesProvider: () => axisPanelPositions(
                 settings.get_string(positionKey),
@@ -186,6 +182,15 @@ function addApplicationIconControls({
         },
         connectSettings
     );
+    iconSpacingRow.tooltip_text = _('Space between application icons');
+    highlightStyleRow.tooltip_text = _('Choose the effect used by application icons');
+    appAlignmentRow.tooltip_text = _('Choose the application icon alignment');
+    addIcon(iconSizeRow, 'zoom-in-symbolic');
+    addIcon(dockMinIconSizeRow, 'zoom-out-symbolic');
+    addIcon(iconSpacingRow, 'simple-taskbar-item-spacing-symbolic');
+    addIcon(iconEdgePaddingRow, 'simple-taskbar-side-padding-symbolic');
+    addIcon(highlightStyleRow, 'emblem-important-symbolic');
+    addIcon(appAlignmentRow, 'simple-taskbar-icon-alignment-symbolic');
 
     addApplicationInteractionGroup({
         page: interactionPage,
@@ -234,28 +239,27 @@ function addApplicationIconControls({
 
 function addApplicationLayoutControls({
     page,
+    iconPage,
     groups,
     settings,
     connectSettings,
 }) {
-    const layoutGroup = page.addGroup({
-        title: _('Application Layout and Behavior'),
-        description: settings.isDefaultPanelWindows
-            ? _('Configure window grouping, badges, and progress bars')
-            : _('Choose which applications appear and how they are grouped and indicated'),
+    const grouping = addCardGroup(page, {
+        title: settings.isDefaultPanelWindows ? _('Grouping') : _('Grouping and Pinned Apps'),
     });
-    groups.push(layoutGroup);
+    const status = addCardGroup(iconPage, {title: _('Badges and Progress')});
+    groups.push(grouping.group, status.group);
 
     const pinnedBehaviorOptionsButton =
         createPinnedApplicationBehaviorOptionsButton(settings);
     const pinnedBehaviorRow = new Adw.ActionRow({
         title: _('Pinned Application Behavior'),
-        subtitle: _('Choose how pinned and running applications appear'),
+        tooltip_text: _('Choose how pinned and running applications appear'),
         activatable_widget: pinnedBehaviorOptionsButton,
     });
     pinnedBehaviorRow.add_suffix(pinnedBehaviorOptionsButton);
     pinnedBehaviorRow.visible = !settings.isDefaultPanelWindows;
-    layoutGroup.add(pinnedBehaviorRow);
+    grouping.add(addIcon(pinnedBehaviorRow, 'view-pin-symbolic'));
 
     const combineAppButtonsChoices = [
         {value: 'always', label: _('Always')},
@@ -273,12 +277,11 @@ function addApplicationLayoutControls({
     const combineOptionsButton =
         createApplicationGroupingOptionsButton(settings, Boolean(settings.isDefaultPanelWindows));
     const combineAppButtonsRow = addComboRow(
-        layoutGroup,
+        grouping,
         settings,
         {
             key: 'combine-app-buttons-mode',
             title: _('Combine Application Windows'),
-            subtitle: _('Choose when windows share one application icon'),
             choices: combineAppButtonsChoices,
             choicesProvider: () => settings.isDefaultPanelWindows
                 ? defaultPanelCombineAppButtonsChoices
@@ -295,14 +298,17 @@ function addApplicationLayoutControls({
         },
         connectSettings
     );
+    combineAppButtonsRow.tooltip_text = _('Choose when windows share one application icon');
+    addIcon(combineAppButtonsRow, 'view-restore-symbolic');
 
     const progressBarOptionsButton = createProgressBarOptionsButton(settings);
-    addSwitchRow(layoutGroup, settings, {
+    const {row: progressBarRow} = addSwitchRow(status, settings, {
         key: 'show-progress-bars',
         title: _('Show Progress Bars'),
-        subtitle: _('Display file transfer and install progress on application icons'),
         addSuffix: row => row.add_suffix(progressBarOptionsButton),
     });
+    progressBarRow.tooltip_text = _('Display file transfer and install progress on application icons');
+    addIcon(progressBarRow, 'content-loading-symbolic');
     const syncProgressBarOptionsSensitivity = () => {
         progressBarOptionsButton.sensitive =
             settings.get_boolean('show-progress-bars');
@@ -316,12 +322,13 @@ function addApplicationLayoutControls({
 
     const notificationBadgeOptionsButton =
         createNotificationBadgeOptionsButton(settings);
-    addSwitchRow(layoutGroup, settings, {
+    const {row: notificationBadgeRow} = addSwitchRow(status, settings, {
         key: 'show-notification-badges',
         title: _('Show Notification Badges'),
-        subtitle: _('Display unread counts on application icons'),
         addSuffix: row => row.add_suffix(notificationBadgeOptionsButton),
     });
+    notificationBadgeRow.tooltip_text = _('Display unread counts on application icons');
+    addIcon(notificationBadgeRow, 'preferences-system-notifications-symbolic');
     const syncNotificationBadgeOptionsSensitivity = () => {
         notificationBadgeOptionsButton.sensitive =
             settings.get_boolean('show-notification-badges');
@@ -336,9 +343,9 @@ function addApplicationLayoutControls({
     const pinnedAppSeparatorSwitch = createSwitchRow(settings, {
         key: 'show-pinned-app-separator',
         title: _('Show Pinned App Separator'),
-        subtitle: _('Show a line between pinned and running applications'),
     });
-    layoutGroup.add(pinnedAppSeparatorSwitch);
+    pinnedAppSeparatorSwitch.tooltip_text = _('Show a line between pinned and running applications');
+    grouping.add(addIcon(pinnedAppSeparatorSwitch, 'object-flip-horizontal-symbolic'));
     pinnedAppSeparatorSwitch.visible = !settings.isDefaultPanelWindows;
 
     const syncSeparatorSensitivity = () => {
@@ -385,13 +392,9 @@ function addIndicatorControls({
     settings,
     connectSettings,
 }) {
-    const indicatorGroup = page.addGroup({
-        title: _('Running Indicators'),
-        description: _(
-            'Configure the position, style, size, and colours of running indicators'
-        ),
-    });
-    groups.push(indicatorGroup);
+    const indicatorGroup = addCardGroup(page, {title: _('Style and Position')});
+    const colors = addCardGroup(page, {title: _('Colors')});
+    groups.push(indicatorGroup.group, colors.group);
     const positionLabels = {
         top: _('Top'),
         bottom: _('Bottom'),
@@ -417,7 +420,6 @@ function addIndicatorControls({
         {
             key: 'running-indicator-position',
             title: _('Running Indicator Position'),
-            subtitle: _('Choose which edge of the application icon to use'),
             choices: RUNNING_INDICATOR_POSITIONS.map(value => ({
                 value,
                 label: positionLabels[value],
@@ -426,15 +428,14 @@ function addIndicatorControls({
         },
         connectSettings
     );
+    indicatorPositionRow.tooltip_text = _('Choose which edge of the application icon to use');
+    addIcon(indicatorPositionRow, 'go-bottom-symbolic');
     const indicatorStyleRow = addComboRow(
         indicatorGroup,
         settings,
         {
             key: 'running-indicator-style',
             title: _('Running Indicator Style'),
-            subtitle: _(
-                'Choose the shape of indicators around running applications'
-            ),
             choices: RUNNING_INDICATOR_STYLES.map(value => ({
                 value,
                 label: styleLabels[value],
@@ -442,42 +443,41 @@ function addIndicatorControls({
         },
         connectSettings
     );
+    indicatorStyleRow.tooltip_text = _('Choose the shape of indicators around running applications');
+    addIcon(indicatorStyleRow, 'view-more-horizontal-symbolic');
     const indicatorSizeRow = addSliderRow(
         indicatorGroup,
         settings,
         {
             key: 'running-indicator-size',
             title: _('Running Indicator Size'),
-            subtitle: _('Choose the indicator thickness in pixels'),
             lower: 1,
             upper: 5,
         },
         connectSettings
     );
+    indicatorSizeRow.tooltip_text = _('Choose the indicator thickness in pixels');
+    addIcon(indicatorSizeRow, 'object-flip-vertical-symbolic');
     const indicatorFullLengthSwitch = createSwitchRow(settings, {
         key: 'running-indicator-full-length',
         title: _('Stretch Indicators'),
-        subtitle: _(
-            'Run indicators the full length of the application icon'
-        ),
     });
-    indicatorGroup.add(indicatorFullLengthSwitch);
+    indicatorFullLengthSwitch.tooltip_text = _('Run indicators the full length of the application icon');
+    indicatorGroup.add(addIcon(indicatorFullLengthSwitch, 'object-flip-horizontal-symbolic'));
     const customIndicatorColorsSwitch = createSwitchRow(settings, {
         key: 'custom-indicator-colors-enabled',
         title: _('Custom Indicator Colors'),
-        subtitle: _('Choose colors for running application indicators'),
     });
-    indicatorGroup.add(customIndicatorColorsSwitch);
+    customIndicatorColorsSwitch.tooltip_text = _('Choose colors for running application indicators');
+    colors.add(addIcon(customIndicatorColorsSwitch, 'color-select-symbolic'));
     const matchIconColorSwitch = createSwitchRow(settings, {
         key: 'match-icon-color',
         title: _('Match Icon Color'),
-        subtitle: _(
-            'Color the focused indicator from the application icon'
-        ),
     });
-    indicatorGroup.add(matchIconColorSwitch);
+    matchIconColorSwitch.tooltip_text = _('Color the focused indicator from the application icon');
+    colors.add(addIcon(matchIconColorSwitch, 'view-app-grid-symbolic'));
     const focusedIndicatorColorRow = addColorRow(
-        indicatorGroup,
+        colors,
         settings,
         {
             key: 'focused-indicator-color',
@@ -485,8 +485,9 @@ function addIndicatorControls({
         },
         connectSettings
     );
+    addIcon(focusedIndicatorColorRow, 'media-record-symbolic');
     const unfocusedIndicatorColorRow = addColorRow(
-        indicatorGroup,
+        colors,
         settings,
         {
             key: 'unfocused-indicator-color',
@@ -494,6 +495,7 @@ function addIndicatorControls({
         },
         connectSettings
     );
+    addIcon(unfocusedIndicatorColorRow, 'color-select-symbolic');
     const syncIndicatorControls = () => {
         const blocked =
             settings.get_boolean('windows-xp-theme-enabled') ||
@@ -502,7 +504,8 @@ function addIndicatorControls({
             'windows-10-theme-enabled'
         );
         const enabled = customIndicatorColorsSwitch.active;
-        indicatorGroup.sensitive = !blocked;
+        indicatorGroup.group.sensitive = !blocked;
+        colors.group.sensitive = !blocked;
         indicatorPositionRow.sensitive = !blocked;
         reserveOptionsButton.sensitive = !blocked &&
             runningIndicatorReserveIsPossible(
@@ -556,19 +559,17 @@ function addApplicationOverflowControls({
     settings,
     connectSettings,
     switchSubtitle,
+    flyoutLabel,
 }) {
-    const applicationOverflowGroup = page.addGroup({
-        title: _('Application Overflow'),
-        description: _('Choose how overflowing applications are handled'),
-    });
-    groups.push(applicationOverflowGroup);
+    const applicationOverflowGroup = addCardGroup(page, {title: _('Application Overflow')});
+    groups.push(applicationOverflowGroup.group);
 
     const applicationOverflowSwitch = createSwitchExpanderRow(settings, {
         title: _('Enable Application Overflow'),
         subtitle: switchSubtitle,
         getKey: () => 'application-overflow-enabled',
     }, connectSettings);
-    applicationOverflowGroup.add(applicationOverflowSwitch);
+    applicationOverflowGroup.add(addIcon(applicationOverflowSwitch, 'view-more-horizontal-symbolic'));
     addToggleChoiceRow(
         {add: row => applicationOverflowSwitch.add_row(row)},
         settings,
@@ -576,7 +577,7 @@ function addApplicationOverflowControls({
             key: 'application-overflow-style',
             title: _('Overflow Style'),
             choices: [
-                {value: 'taskbar', label: _('Taskbar Flyout')},
+                {value: 'taskbar', label: flyoutLabel},
                 {value: 'list', label: _('Application List')},
             ],
         },
@@ -598,27 +599,22 @@ function addApplicationIsolationControls({
     page,
     groups,
     settings,
-    monitorSubtitle,
+    monitorTooltip,
 }) {
     const isolateWorkspacesSwitch = createSwitchRow(settings, {
         key: 'isolate-workspaces',
         title: _('Isolate Workspaces'),
-        subtitle: _('Show running applications from the current workspace only'),
     });
+    isolateWorkspacesSwitch.tooltip_text = _('Show running applications from the current workspace only');
     const isolateMonitorsSwitch = createSwitchRow(settings, {
         key: 'isolate-monitors',
         title: _('Isolate Monitors'),
-        subtitle: monitorSubtitle,
     });
-    const applicationIsolationGroup = page.addGroup({
-        title: _('Running Application Isolation'),
-        description: settings.isDefaultPanelWindows
-            ? _('Limit this panel’s running windows to the current workspace or monitor')
-            : _('Limit running applications to the current workspace or monitor'),
-    });
-    applicationIsolationGroup.add(isolateWorkspacesSwitch);
-    applicationIsolationGroup.add(isolateMonitorsSwitch);
-    groups.push(applicationIsolationGroup);
+    isolateMonitorsSwitch.tooltip_text = monitorTooltip;
+    const applicationIsolationGroup = addCardGroup(page, {title: _('Running Application Isolation')});
+    applicationIsolationGroup.add(addIcon(isolateWorkspacesSwitch, 'preferences-desktop-multitasking-symbolic'));
+    applicationIsolationGroup.add(addIcon(isolateMonitorsSwitch, 'preferences-desktop-display-symbolic'));
+    groups.push(applicationIsolationGroup.group);
 
     return {isolateMonitorsSwitch};
 }
@@ -629,11 +625,12 @@ function addApplicationSections({
     connectSettings,
     panelPositions,
     positionKey,
+    previewTheme,
     edgePaddingSubtitle,
     overflowSubtitle,
-    monitorSubtitle,
+    monitorTooltip,
 }) {
-    const groups = [];
+    const groups = [addApplicationIconPreview(pages.icons, settings, connectSettings, positionKey, previewTheme)];
     const controls = addApplicationIconControls({
         page: pages.icons,
         interactionPage: pages.interaction,
@@ -646,23 +643,26 @@ function addApplicationSections({
         edgePaddingSubtitle,
     });
     const layoutControls = addApplicationLayoutControls({
-        page: pages.icons,
+        page: pages.grouping,
+        iconPage: pages.icons,
         groups,
         settings,
         connectSettings,
     });
     addApplicationOverflowControls({
-        page: pages.icons,
+        page: pages.grouping,
         groups,
         settings,
         connectSettings,
         switchSubtitle: overflowSubtitle,
+        flyoutLabel: positionKey === 'dock-position' ? _('Dock Flyout')
+            : settings.isDefaultPanelWindows ? _('Panel Flyout') : _('Taskbar Flyout'),
     });
     const isolationControls = addApplicationIsolationControls({
-        page: pages.icons,
+        page: pages.grouping,
         groups,
         settings,
-        monitorSubtitle,
+        monitorTooltip,
     });
     addIndicatorControls({
         page: pages.indicators,
@@ -677,20 +677,21 @@ function addApplicationSections({
     return {controls, layoutControls, isolationControls, setVisible};
 }
 
-function addDockApplicationSections({pages, settings, connectSettings, panelPositions}) {
+function addDockApplicationSections({pages, settings, connectSettings, panelPositions, previewTheme}) {
     const {controls} = addApplicationSections({
         pages,
         settings,
         connectSettings,
         panelPositions,
         positionKey: 'dock-position',
+        previewTheme,
         edgePaddingSubtitle: _(
             'Space between icons and the Dock edges; lower it to fit larger icons in a thinner Dock'
         ),
         overflowSubtitle: _(
             'Show applications that do not fit in an overflow popup instead of scrolling the Dock'
         ),
-        monitorSubtitle: _(
+        monitorTooltip: _(
             'Show running applications only in the Dock for their monitor'
         ),
     });
@@ -703,7 +704,7 @@ function addDockApplicationSections({pages, settings, connectSettings, panelPosi
     syncDockApplicationIcons();
 }
 
-function addDefaultPanelApplicationSections({pages, settings, connectSettings, panelPositions}) {
+function addDefaultPanelApplicationSections({pages, settings, connectSettings, panelPositions, previewTheme}) {
     const windowSettings = new DefaultPanelWindowSettings(settings);
     const {isolationControls, setVisible} = addApplicationSections({
         pages,
@@ -711,9 +712,10 @@ function addDefaultPanelApplicationSections({pages, settings, connectSettings, p
         connectSettings,
         panelPositions,
         positionKey: 'panel-position',
+        previewTheme,
         edgePaddingSubtitle: _('Space between window icons and the panel edges'),
         overflowSubtitle: _('Show windows that do not fit in an overflow popup instead of scrolling the panel'),
-        monitorSubtitle: _('Show running windows only on the panel for their monitor'),
+        monitorTooltip: _('Show running windows only on the panel for their monitor'),
     });
     const syncMonitorIsolation = () => {
         isolationControls.isolateMonitorsSwitch.sensitive = settings.get_boolean('multi-monitor-panels');
@@ -729,30 +731,32 @@ function addDefaultPanelApplicationSections({pages, settings, connectSettings, p
 }
 
 export function addApplicationIconsGroup({
-    pages,
-    dockPages,
+    appPages,
+    previewThemes,
     settings,
     connectSettings,
     panelPositions,
 }) {
+    const panelPages = appPages.panel;
     const {
         controls,
         layoutControls,
         isolationControls,
         setVisible,
     } = addApplicationSections({
-        pages,
+        pages: panelPages,
         settings,
         connectSettings,
         panelPositions,
         positionKey: 'panel-position',
+        previewTheme: previewThemes.panel,
         edgePaddingSubtitle: _(
             'Space between icons and the taskbar edges; lower it to fit larger icons in a thinner taskbar'
         ),
         overflowSubtitle: _(
             'Show applications that do not fit in an overflow popup instead of scrolling the taskbar'
         ),
-        monitorSubtitle: _(
+        monitorTooltip: _(
             'Show running applications only on the taskbar for their monitor'
         ),
     });
@@ -762,12 +766,13 @@ export function addApplicationIconsGroup({
     for (const key of ['default-gnome-panel', 'dock-mode'])
         connectSettings(settings, `changed::${key}`, syncTaskbarApplicationIcons);
     syncTaskbarApplicationIcons();
-    addDefaultPanelApplicationSections({pages, settings, connectSettings, panelPositions});
+    addDefaultPanelApplicationSections({pages: panelPages, settings, connectSettings, panelPositions, previewTheme: previewThemes.panel});
     addDockApplicationSections({
-        pages: dockPages,
+        pages: appPages.dock,
         settings,
         connectSettings,
         panelPositions,
+        previewTheme: previewThemes.dock,
     });
 
     return {

@@ -5,6 +5,8 @@ import GObject from 'gi://GObject';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {panelLabel} from './panelLabels.js';
+
 import {
     addColorRow,
     createPreferencesDialogButton,
@@ -63,9 +65,10 @@ class ShowDesktopButtonOptionsDialog extends PreferencesOptionsDialog {
             {
                 key: 'show-desktop-button-width',
                 title: _('Button Width'),
-                subtitle: _(
-                    'Width in pixels; height is used when the taskbar or Dock is vertical'
-                ),
+                subtitle: panelLabel(settings, [
+                    _('Width in pixels; height is used when the taskbar or Dock is vertical'),
+                    _('Width in pixels; height is used when the panel or Dock is vertical'),
+                ]),
                 lower: 1,
                 upper: 40,
             },

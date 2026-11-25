@@ -4,20 +4,20 @@
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {DOCK_AUTO_HIDE_SETTINGS} from '../shared/autoHideSettings.js';
-import {addPanelScrollGroup} from './panelPreferenceRows.js';
 import {createSwitchRow} from './preferencesWidgets.js';
+import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {addWindowDodgeGroup} from './windowDodgeGroup.js';
 import {DOCK_FLOATING_KEYS, dockFloatingEnabled} from '../shared/panelModeSettings.js';
 
-export function addDockBehaviorGroup({visibilityPage, behaviorPage, settings, connectSettings}) {
+export function addDockBehaviorGroup({visibilityPage, behaviorPage, settings, connectSettings, previewTheme}) {
     const dockAvailable = () => settings.get_boolean('dock-mode') &&
         !settings.get_boolean('windows-xp-theme-enabled');
     const autoHideSwitch = createSwitchRow(settings, {
         key: 'dock-autohide-enabled',
         title: _('Auto-hide Dock'),
-        subtitle: _('Reveal the Dock when the pointer reaches its screen edge'),
     });
-    const dodgeWindows = addWindowDodgeGroup(
+    autoHideSwitch.tooltip_text = _('Reveal the Dock when the pointer reaches its screen edge');
+    addWindowDodgeGroup(
         visibilityPage,
         settings,
         {
@@ -58,42 +58,27 @@ export function addDockBehaviorGroup({visibilityPage, behaviorPage, settings, co
                 isAvailable: () => !settings.get_boolean('dock-panel-mode') || dockFloatingEnabled(settings),
                 changedKeys: DOCK_FLOATING_KEYS,
             },
+            dock: true,
+            previewTheme,
             isAvailable: dockAvailable,
+            availabilityKeys: ['dock-mode', 'windows-xp-theme-enabled'],
             connectSettings,
         }
     );
 
-    const workspaceScroll = addPanelScrollGroup(behaviorPage, settings, connectSettings, {
-        title: _('Dock Scroll'),
-        description: _('Configure scrolling over empty Dock space'),
-        actionKey: 'dock-workspace-scroll-action',
-        actionSubtitle: _('Action used when scrolling over empty Dock space'),
-        delayKey: 'dock-workspace-scroll-delay',
-        delaySubtitle: _('Minimum delay between Dock scroll actions in milliseconds'),
-        isAvailable: dockAvailable,
-    });
-    const behaviorGroup = behaviorPage.addGroup({
-        title: _('Monitors'),
-        description: _('Choose which monitors show the Dock'),
-    });
+    const monitors = addCardGroup(behaviorPage, {title: _('Monitors')});
     const multiMonitorSwitch = createSwitchRow(settings, {
         key: 'dock-multi-monitor-panels',
         title: _('Show Dock on All Monitors'),
-        subtitle: _('Show the Dock on every connected monitor'),
     });
-    behaviorGroup.add(multiMonitorSwitch);
+    multiMonitorSwitch.tooltip_text = _('Show the Dock on every connected monitor');
+    monitors.add(addIcon(multiMonitorSwitch, 'video-joined-displays-symbolic'));
 
-    const groups = [dodgeWindows.group, workspaceScroll.group, behaviorGroup];
     const syncAvailability = () => {
-        const available = dockAvailable();
-        for (const group of groups)
-            group.sensitive = available;
-        dodgeWindows.syncAvailability();
-        workspaceScroll.sync();
+        monitors.group.sensitive = dockAvailable();
     };
     for (const key of [
         'dock-mode',
-        ...DOCK_FLOATING_KEYS,
         'windows-xp-theme-enabled',
     ]) {
         connectSettings(settings, `changed::${key}`, syncAvailability);

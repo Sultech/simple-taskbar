@@ -11,6 +11,8 @@ import {
     createSwitchRow,
 } from './preferencesWidgets.js';
 import {createIntellihideOptionsButton} from './intellihideDialog.js';
+import {bindPanelLabels, panelLabel} from './panelLabels.js';
+import {addBarPreview, addCardGroup, addIcon} from './panelShapeRows.js';
 
 export function windowDodgeModeChoices() {
     return [
@@ -51,21 +53,25 @@ export function addWindowDodgeGroup(
         pointerRevealSubtitle,
         timingDescriptions,
         edgeReveal,
+        dock,
+        previewTheme,
         isAvailable = () => true,
+        availabilityKeys = [],
         connectSettings,
     }
 ) {
-    const dodgeGroup = page.addGroup({
-        title: visibilityTitle,
-        description: visibilityDescription,
+    addBarPreview(page, settings, connectSettings, {
+        dock,
+        previewTheme,
+        visibility: {autoHideKey: autohideKey, dodgeKey: enabledKey, pointerRevealKey},
     });
-    dodgeGroup.add(autohideSwitch);
+    const dodgeGroup = addCardGroup(page, {title: panelLabel(settings, visibilityTitle)});
+    dodgeGroup.add(addIcon(autohideSwitch, 'view-reveal-symbolic'));
     const dodgeSwitch = createSwitchRow(settings, {
         key: enabledKey,
         title: _('Enable Dodge Windows'),
-        subtitle: dodgeSubtitle,
     });
-    dodgeGroup.add(dodgeSwitch);
+    dodgeGroup.add(addIcon(dodgeSwitch, 'view-restore-symbolic'));
 
     const modeRow = addComboRow(
         dodgeGroup,
@@ -73,11 +79,17 @@ export function addWindowDodgeGroup(
         {
             key: modeKey,
             title: _('Dodge Windows Mode'),
-            subtitle: modeSubtitle,
             choices: windowDodgeModeChoices(),
         },
         connectSettings
     );
+    bindPanelLabels(settings, connectSettings, [
+        [dodgeGroup.group, 'title', visibilityTitle],
+        [dodgeGroup.group, 'tooltip_text', visibilityDescription],
+        [dodgeSwitch, 'tooltip_text', dodgeSubtitle],
+        [modeRow, 'tooltip_text', modeSubtitle],
+    ]);
+    addIcon(modeRow, 'focus-windows-symbolic');
 
     const intellihideOptionsButton = createIntellihideOptionsButton(
         settings,
@@ -90,11 +102,11 @@ export function addWindowDodgeGroup(
     );
     const intellihideOptionsRow = new Adw.ActionRow({
         title: _('Intellihide Options'),
-        subtitle: _('Pointer reveal, timing and Overview behaviour for auto-hide and dodge windows'),
+        tooltip_text: _('Pointer reveal, timing and Overview behaviour for auto-hide and dodge windows'),
         activatable_widget: intellihideOptionsButton,
     });
     intellihideOptionsRow.add_suffix(intellihideOptionsButton);
-    dodgeGroup.add(intellihideOptionsRow);
+    dodgeGroup.add(addIcon(intellihideOptionsRow, 'preferences-system-time-symbolic'));
 
     const disableAutoHideWhenDodgeEnabled = () => {
         if (settings.get_boolean(enabledKey) &&
@@ -122,15 +134,13 @@ export function addWindowDodgeGroup(
 
     const syncAvailability = () => {
         const available = isAvailable();
-        dodgeGroup.sensitive = available;
-        dodgeSwitch.sensitive = available;
+        dodgeGroup.group.sensitive = available;
         modeRow.sensitive = available && dodgeSwitch.active;
         intellihideOptionsRow.sensitive = available &&
             (dodgeSwitch.active || settings.get_boolean(autohideKey));
     };
     dodgeSwitch.connect('notify::active', syncAvailability);
-    connectSettings(settings, `changed::${autohideKey}`, syncAvailability);
+    for (const key of [autohideKey, ...availabilityKeys])
+        connectSettings(settings, `changed::${key}`, syncAvailability);
     syncAvailability();
-
-    return {group: dodgeGroup, syncAvailability};
 }

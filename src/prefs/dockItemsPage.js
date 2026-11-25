@@ -115,7 +115,7 @@ export function addDockItemsPage({
             'center',
             'right',
         ].entries())
-            groups.get(position).title = groupTitles[index];
+            groups.get(position).group.title = groupTitles[index];
         rows.get('start-button').setChoices(positions);
         rows.get('applications').setChoices(positions.slice(0, 2));
         for (const [id, controls] of rows)
@@ -146,7 +146,7 @@ export function addDockItemsPage({
     const syncDockItemSensitivity = () => {
         const enabled = settings.get_boolean('dock-mode') &&
             !settings.get_boolean('windows-xp-theme-enabled');
-        for (const group of groups.values())
+        for (const {group} of groups.values())
             group.sensitive = enabled;
         rows.get('start-button').row.sensitive = !startButtonInPanel(settings);
         rows.get('start-button').positionDropDown.sensitive = enabled &&

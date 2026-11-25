@@ -2,8 +2,6 @@
 // Copyright (C) 2026 sultech
 
 import Adw from 'gi://Adw';
-import Gio from 'gi://Gio';
-import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
@@ -26,15 +24,17 @@ import {
 } from '../shared/applicationAnimations.js';
 import {
     HOVER_ACTION,
+    PANEL_SCROLL_ACTION,
     SCROLL_ACTION,
 } from '../shared/interactionActions.js';
 
 import {
     addComboRow,
     addToggleChoiceRow,
-    createChoiceModel,
-    setButtonIcon,
+    createSwitchRow,
 } from './preferencesWidgets.js';
+import {bindPanelLabels} from './panelLabels.js';
+import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 
 function getApplicationClickAnimationChoices() {
@@ -138,6 +138,91 @@ function getApplicationClickAnimationChoices() {
     ];
 }
 
+function scrollActionChoices(includeVolume = false) {
+    const choices = [
+        {value: SCROLL_ACTION.SWITCH_WORKSPACE, label: _('Switch Workspace')},
+        {value: SCROLL_ACTION.CYCLE_WINDOWS, label: _('Cycle Windows')},
+    ];
+    if (includeVolume)
+        choices.push({value: PANEL_SCROLL_ACTION.CHANGE_VOLUME, label: _('Change Volume')});
+    choices.push({value: SCROLL_ACTION.DO_NOTHING, label: _('Do Nothing')});
+    return choices;
+}
+
+function addScrollDelayRow(card, settings, connectSettings, key) {
+    return addIcon(addSliderRow(card, settings, {
+        key,
+        unit: 'ms',
+        title: _('Scroll Delay'),
+        lower: 5,
+        upper: 250,
+        step: 5,
+    }, connectSettings), 'preferences-system-time-symbolic');
+}
+
+function addAppIconScrollCard(page, settings, connectSettings) {
+    const card = addCardGroup(page, {title: _('App Icon Scrolling')});
+    const action = addComboRow(card, settings, {
+        key: 'scroll-icon-action',
+        title: _('Scroll Action'),
+        choices: scrollActionChoices(),
+    }, connectSettings);
+    action.tooltip_text = _('Choose what happens when scrolling over an application icon');
+    addIcon(action, 'input-mouse-symbolic');
+    const follow = createSwitchRow(settings, {
+        key: 'scroll-icon-follow-panel-delay',
+        title: _('Use Bar Scroll Delay'),
+    });
+    follow.tooltip_text = _('Use the same delay as scrolling over empty bar space');
+    card.add(addIcon(follow, 'insert-link-symbolic'));
+    const delay = addScrollDelayRow(card, settings, connectSettings, 'scroll-icon-delay');
+    delay.tooltip_text = _('Minimum delay between app icon scrolls in milliseconds');
+    const sync = () => {
+        const enabled = settings.get_string('scroll-icon-action') !== SCROLL_ACTION.DO_NOTHING;
+        follow.sensitive = enabled;
+        delay.sensitive = enabled && !follow.active;
+    };
+    follow.connect('notify::active', sync);
+    connectSettings(settings, 'changed::scroll-icon-action', sync);
+    sync();
+    return card.group;
+}
+
+export function addEmptyBarScrollCard(page, settings, connectSettings, {dock}) {
+    const prefix = dock ? 'dock-' : '';
+    const actionKey = prefix + 'workspace-scroll-action';
+    const card = addCardGroup(page, {title: _('Empty Bar Scrolling')});
+    const action = addComboRow(card, settings, {
+        key: actionKey,
+        title: _('Scroll Action'),
+        choices: scrollActionChoices(true),
+    }, connectSettings);
+    action.tooltip_text = _('Choose what happens when scrolling over empty bar space');
+    addIcon(action, 'input-mouse-symbolic');
+    const delay = addScrollDelayRow(card, settings, connectSettings, prefix + 'workspace-scroll-delay');
+    delay.tooltip_text = _('Minimum delay between empty-space scroll actions in milliseconds');
+    const direction = createSwitchRow(settings, {
+        key: 'panel-scroll-ignore-natural',
+        title: _('Ignore Natural Scrolling'),
+    });
+    bindPanelLabels(settings, connectSettings, [[direction, 'tooltip_text', [
+        _('Use traditional scrolling on the taskbar, the Dock, window previews, the volume icon and Quick Settings sliders'),
+        _('Use traditional scrolling on the panel, the Dock, window previews, the volume icon and Quick Settings sliders'),
+    ]]]);
+    card.add(addIcon(direction, 'view-refresh-symbolic'));
+    const sync = () => {
+        const available = !dock || (settings.get_boolean('dock-mode') && !settings.get_boolean('windows-xp-theme-enabled'));
+        card.group.sensitive = available;
+        delay.sensitive = settings.get_string(actionKey) !== PANEL_SCROLL_ACTION.DO_NOTHING;
+    };
+    connectSettings(settings, `changed::${actionKey}`, sync);
+    if (dock) {
+        for (const key of ['dock-mode', 'windows-xp-theme-enabled'])
+            connectSettings(settings, `changed::${key}`, sync);
+    }
+    sync();
+}
+
 export function addApplicationInteractionGroup({
     page,
     animationsPage,
@@ -145,23 +230,13 @@ export function addApplicationInteractionGroup({
     settings,
     connectSettings,
 }) {
-    const clickGroup = page.addGroup({
-        title: _('Clicking'),
-        description: _('Choose what happens when an application icon is clicked'),
-    });
-    const scrollGroup = page.addGroup({
-        title: _('Scrolling'),
-        description: _('Choose what happens when scrolling over an application icon'),
-    });
-    const hoverGroup = page.addGroup({
-        title: _('Hovering'),
-        description: _('Choose what happens when the pointer rests on an application icon'),
-    });
-    const animationGroup = animationsPage.addGroup({
-        title: _('Application Animations'),
-        description: _('Choose how application icons animate when clicked or hovered'),
-    });
-    groups.push(clickGroup, scrollGroup, hoverGroup, animationGroup);
+    const clickGroup = page.addGroup({title: _('Clicking')});
+    clickGroup.tooltip_text = _('Choose what happens when an application icon is clicked');
+    const hoverGroup = page.addGroup({title: _('Hovering')});
+    hoverGroup.tooltip_text = _('Choose what happens when the pointer rests on an application icon');
+    const animationGroup = addCardGroup(animationsPage, {title: _('Application Animations')});
+    const scrollGroup = addAppIconScrollCard(page, settings, connectSettings);
+    groups.push(clickGroup, hoverGroup, scrollGroup, animationGroup.group);
     const clickActionOptionsButton =
         createApplicationClickActionOptionsButton(settings);
     const previewOptionsButton = createWindowPreviewOptionsButton(settings);
@@ -171,7 +246,6 @@ export function addApplicationInteractionGroup({
         {
             key: 'application-click-action',
             title: _('Click Action'),
-            subtitle: _('Choose what happens when a running application is clicked'),
             choices: getApplicationClickActionChoices(),
             addSuffix: row => {
                 if (!settings.isDefaultPanelWindows)
@@ -180,6 +254,7 @@ export function addApplicationInteractionGroup({
         },
         connectSettings
     );
+    clickActionRow.tooltip_text = _('Choose what happens when a running application is clicked');
     const syncClickActionVisibility = () => {
         clickActionRow.visible = !settings.isDefaultPanelWindows ||
             settings.get_string('combine-app-buttons-mode') === 'when-full';
@@ -192,142 +267,30 @@ export function addApplicationInteractionGroup({
     if (settings.isDefaultPanelWindows) {
         const clickOptionsRow = new Adw.ActionRow({
             title: _('Window Click Actions'),
-            subtitle: _('Configure modifier-click and middle-click actions'),
+            tooltip_text: _('Configure modifier-click and middle-click actions'),
             activatable_widget: clickActionOptionsButton,
         });
         clickOptionsRow.add_suffix(clickActionOptionsButton);
         clickGroup.add(clickOptionsRow);
     }
-    addComboRow(
+    const clickAnimationRow = addComboRow(
         animationGroup,
         settings,
         {
             key: 'application-click-animation',
             title: _('Click Animation'),
-            subtitle: _('Choose the animation shown when an application is clicked'),
             choices: getApplicationClickAnimationChoices(),
         },
         connectSettings
     );
-    const scrollActionChoices = [
-        {
-            value: SCROLL_ACTION.SWITCH_WORKSPACE,
-            label: _('Switch Workspace'),
-        },
-        {
-            value: SCROLL_ACTION.CYCLE_WINDOWS,
-            label: _('Cycle Windows'),
-        },
-        {
-            value: SCROLL_ACTION.DO_NOTHING,
-            label: _('Do Nothing'),
-        },
-    ];
-    const scrollActionDropDown = new Gtk.DropDown({
-        model: createChoiceModel(scrollActionChoices),
-        valign: Gtk.Align.CENTER,
-    });
-    const scrollActionRow = new Adw.ActionRow({
-        title: _('Scroll App/Icon Action'),
-        subtitle: _('Choose what happens when scrolling over an application icon'),
-    });
-    const syncScrollAction = () => {
-        const index = scrollActionChoices.findIndex(
-            choice => choice.value === settings.get_string('scroll-icon-action')
-        );
-        if (index >= 0 && scrollActionDropDown.selected !== index)
-            scrollActionDropDown.selected = index;
-    };
-    scrollActionDropDown.connect('notify::selected', widget => {
-        const choice = scrollActionChoices[widget.selected];
-        if (choice)
-            settings.set_string('scroll-icon-action', choice.value);
-    });
-    connectSettings(settings, 'changed::scroll-icon-action', syncScrollAction);
-    syncScrollAction();
-    const scrollDelayRow = addSliderRow(null, settings, {
-        key: 'scroll-icon-delay',
-        title: _('Scroll Delay'),
-        subtitle: _('Minimum delay between app icon scrolls in milliseconds'),
-        lower: 5,
-        upper: 250,
-        step: 5,
-        unit: 'ms',
-        addRow: () => {},
-    }, connectSettings);
-
-    const scrollDelayBox = new Gtk.Box({
-        orientation: Gtk.Orientation.VERTICAL,
-        margin_top: 12,
-        margin_bottom: 12,
-        margin_start: 12,
-        margin_end: 12,
-    });
-    const followScrollDelayCheck = new Gtk.CheckButton({
-        label: _('Follow Taskbar Scroll Delay'),
-    });
-    settings.bind(
-        'scroll-icon-follow-panel-delay',
-        followScrollDelayCheck,
-        'active',
-        Gio.SettingsBindFlags.DEFAULT
-    );
-    scrollDelayBox.append(followScrollDelayCheck);
-    scrollDelayBox.append(scrollDelayRow);
-    const scrollDelayPopover = new Gtk.Popover({
-        child: scrollDelayBox,
-        has_arrow: false,
-    });
-    const scrollDelayButton = new Gtk.MenuButton({
-        always_show_arrow: false,
-        popover: scrollDelayPopover,
-        tooltip_text: _('Configure Scroll Delay'),
-        valign: Gtk.Align.CENTER,
-        css_classes: ['flat', 'circular'],
-    });
-    setButtonIcon(scrollDelayButton, 'emblem-system-symbolic');
-    const syncScrollActionButtonSensitivity = () => {
-        scrollDelayButton.sensitive = settings.get_string(
-            'scroll-icon-action'
-        ) !== SCROLL_ACTION.DO_NOTHING;
-    };
-    connectSettings(
-        settings,
-        'changed::scroll-icon-action',
-        syncScrollActionButtonSensitivity
-    );
-    syncScrollActionButtonSensitivity();
-    const scrollActionBox = new Gtk.Box({
-        orientation: Gtk.Orientation.HORIZONTAL,
-        spacing: 6,
-        valign: Gtk.Align.CENTER,
-    });
-    scrollActionBox.append(scrollDelayButton);
-    scrollActionBox.append(scrollActionDropDown);
-    scrollActionRow.add_suffix(scrollActionBox);
-    scrollActionRow.activatable_widget = scrollActionDropDown;
-    scrollGroup.add(scrollActionRow);
-    const syncFollowScrollDelayLabel = () => {
-        followScrollDelayCheck.label = !settings.isDefaultPanelWindows && settings.get_boolean('dock-mode')
-            ? _('Follow Dock Scroll Delay')
-            : _('Follow Taskbar Scroll Delay');
-    };
-    connectSettings(settings, 'changed::dock-mode', syncFollowScrollDelayLabel);
-    syncFollowScrollDelayLabel();
-    const syncScrollDelayRow = () => {
-        scrollDelayRow.sensitive = !followScrollDelayCheck.active;
-    };
-    followScrollDelayCheck.connect('notify::active', syncScrollDelayRow);
-    syncScrollDelayRow();
-    addComboRow(
+    clickAnimationRow.tooltip_text = _('Choose the animation shown when an application is clicked');
+    addIcon(clickAnimationRow, 'input-mouse-symbolic');
+    const hoverActionRow = addComboRow(
         hoverGroup,
         settings,
         {
             key: 'application-hover-action',
             title: _('Application Hover Action'),
-            subtitle: _(
-                'Choose what happens when hovering over an application icon'
-            ),
             choices: [
                 {
                     value: HOVER_ACTION.SHOW_PREVIEWS,
@@ -346,6 +309,7 @@ export function addApplicationInteractionGroup({
         },
         connectSettings
     );
+    hoverActionRow.tooltip_text = _('Choose what happens when hovering over an application icon');
     const syncPreviewOptionsButtonSensitivity = () => {
         previewOptionsButton.sensitive = settings.get_string(
             'application-hover-action'
@@ -383,9 +347,6 @@ export function addApplicationInteractionGroup({
         {
             key: 'animate-appicon-hover-animation-type',
             title: _('Hover Animation Type'),
-            subtitle: _(
-                'Choose the animation style for application icon hover'
-            ),
             choices: hoverAnimationChoices,
             choicesProvider: () => appIconMagnifyAllowed(settings)
                 ? hoverAnimationChoices
@@ -398,21 +359,17 @@ export function addApplicationInteractionGroup({
         },
         connectSettings
     );
+    hoverAnimationTypeRow.tooltip_text = _('Choose the animation style for application icon hover');
+    addIcon(hoverAnimationTypeRow, 'starred-symbolic');
     if (!settings.isDefaultPanelWindows) {
-        const effectsGroup = animationsPage.addGroup({
-            title: _('Window Effects'),
-            description: _('Choose the animation used when windows are minimized or restored'),
-        });
-        groups.push(effectsGroup);
-        addToggleChoiceRow(
+        const effectsGroup = addCardGroup(animationsPage, {title: _('Window Effects')});
+        groups.push(effectsGroup.group);
+        const minimizeEffectRow = addToggleChoiceRow(
             effectsGroup,
             settings,
             {
                 key: 'window-minimize-effect',
                 title: _('Window Minimize Effect'),
-                subtitle: _(
-                    'Choose the effect shown when a window is minimized or restored'
-                ),
                 choices: [
                     {
                         value: WINDOW_MINIMIZE_EFFECT.GNOME_DEFAULT,
@@ -426,6 +383,8 @@ export function addApplicationInteractionGroup({
             },
             connectSettings
         );
+        minimizeEffectRow.tooltip_text = _('Choose the effect shown when a window is minimized or restored');
+        addIcon(minimizeEffectRow, 'window-minimize-symbolic');
     }
     const syncAnimationOptionsSensitivity = () => {
         const enabled = !settings.get_boolean('windows-xp-theme-enabled');

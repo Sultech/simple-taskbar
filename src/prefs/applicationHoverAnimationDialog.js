@@ -15,6 +15,7 @@ import {
     createPreferencesDialogButton,
     PreferencesOptionsDialog,
 } from './preferencesWidgets.js';
+import {bindPanelLabels, panelLabel} from './panelLabels.js';
 import {createSliderRow} from './sliderRow.js';
 
 const SLIDER_WIDTH = 312;
@@ -58,9 +59,10 @@ function controlDefinitions() {
             digits: 0,
             integer: false,
             title: _('Travel'),
-            subtitle: _(
-                'Movement beyond the taskbar or Dock edge as a percentage of icon size'
-            ),
+            subtitle: [
+                _('Movement beyond the taskbar or Dock edge as a percentage of icon size'),
+                _('Movement beyond the panel or Dock edge as a percentage of icon size'),
+            ],
         },
         {
             property: 'zoom',
@@ -140,7 +142,7 @@ class ApplicationHoverAnimationDialog extends PreferencesOptionsDialog {
         for (const definition of this._controlDefinitions) {
             const slider = createSliderRow({
                 title: definition.title,
-                subtitle: definition.subtitle,
+                subtitle: panelLabel(settings, definition.subtitle),
                 lower: definition.lower,
                 upper: definition.upper,
                 step: definition.step,
@@ -148,6 +150,8 @@ class ApplicationHoverAnimationDialog extends PreferencesOptionsDialog {
                 unit: definition.unit,
                 width: SLIDER_WIDTH,
             }, connectSettings);
+            if (Array.isArray(definition.subtitle))
+                bindPanelLabels(settings, connectSettings, [[slider, 'subtitle', definition.subtitle]]);
             this._sliders.set(definition.property, slider);
             connectSettings(
                 slider.get_adjustment(),

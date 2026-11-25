@@ -6,6 +6,8 @@ import GObject from 'gi://GObject';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {panelLabel} from './panelLabels.js';
+
 import {DefaultPanelWindowSettings} from '../shared/defaultPanelWindowSettings.js';
 import {PANEL_MODE_DEFAULT, setPanelAxisProfilesEnabled} from '../shared/panelModeProfiles.js';
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
@@ -65,7 +67,10 @@ class OverviewBehaviorDialog extends PreferencesOptionsDialog {
         const hideDashRow = createSwitchRow(settings, {
             key: keys.hideDash,
             title: _('Hide the Dash'),
-            subtitle: _('Hide the Overview Dash while applications are shown on the taskbar or Dock'),
+            subtitle: panelLabel(settings, [
+                _('Hide the Overview Dash while applications are shown on the taskbar or Dock'),
+                _('Hide the Overview Dash while applications are shown on the panel or Dock'),
+            ]),
         });
         overviewGroup.add(hideDashRow);
         const launchToDesktopRow = createSwitchRow(settings, {

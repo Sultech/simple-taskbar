@@ -45,12 +45,6 @@ export class SettingsSearchController {
         return button;
     }
 
-    addWindowButton() {
-        const headerBar = [...widgets(this._window.get_content())]
-            .find(widget => widget instanceof Adw.HeaderBar);
-        headerBar.pack_start(this.createButton());
-    }
-
     open() {
         if (this._dialog)
             return;
@@ -152,23 +146,36 @@ export class SettingsSearchController {
         for (const page of this._pages) {
             this._indexWidgets(page, {
                 page,
-                navigationPage: null,
+                sidebarRow: null,
                 available: true,
                 path: [page.title],
+                isIncluded: () => true,
+                select: () => {},
                 dialog: null,
                 focusRow: null,
             }, entries);
         }
-        for (const {page, navigationPage, row, hubGroup} of this._subpages) {
-            const parentPage = hubGroup.get_ancestor(Adw.PreferencesPage);
-            const subpageAvailable = this._isAvailable(row, parentPage);
-            this._indexWidgets(page, {
-                page: parentPage,
-                navigationPage: subpageAvailable ? navigationPage : null,
+        const layout = this._window._preferencesLayout;
+        for (const {
+            page,
+            row,
+            root = page,
+            isIncluded = () => true,
+            extraPath = () => [],
+            select = () => {},
+        } of this._subpages) {
+            if (!isIncluded())
+                continue;
+            const subpageAvailable = layout.isRowAvailable(row);
+            this._indexWidgets(root, {
+                page: subpageAvailable ? page : null,
+                sidebarRow: row,
                 available: subpageAvailable,
-                path: [parentPage.title, row.title],
+                path: [...layout.pagePath(row), ...extraPath()],
+                isIncluded,
+                select,
                 dialog: null,
-                focusRow: subpageAvailable ? null : row,
+                focusRow: null,
             }, entries);
         }
         return entries;
@@ -196,8 +203,6 @@ export class SettingsSearchController {
         const seen = new Set();
         for (const widget of widgets(root)) {
             if (widget instanceof Adw.PreferencesRow && widget.title && this._isShown(widget, root)) {
-                if (this._subpages.some(subpage => subpage.row === widget))
-                    continue;
                 const expander = widget.get_ancestor(Adw.ExpanderRow);
                 if (expander && widget instanceof Adw.ActionRow && widget.title === expander.title)
                     continue;
@@ -213,7 +218,7 @@ export class SettingsSearchController {
                 }
                 const subtitle = widget instanceof Adw.ActionRow || widget instanceof Adw.ExpanderRow
                     ? widget.subtitle : '';
-                const labels = [...path, widget.title, subtitle];
+                const labels = [...path, widget.title, subtitle, widget.tooltip_text];
                 for (const child of widgets(widget)) {
                     if (child instanceof Gtk.DropDown) {
                         const model = child.model;
@@ -229,7 +234,9 @@ export class SettingsSearchController {
                     entries.push({
                         ...context,
                         row: widget,
-                        focusRow: context.focusRow ?? this._switchedOffExpander(widget) ?? widget,
+                        focusRow: context.page
+                            ? context.focusRow ?? this._switchedOffExpander(widget) ?? widget
+                            : null,
                         path,
                         text,
                         available,
@@ -272,12 +279,20 @@ export class SettingsSearchController {
     }
 
     _activate(entry) {
-        this._window.pop_subpage();
-        this._window.set_visible_page(entry.page);
-        if (entry.navigationPage)
-            this._window.push_subpage(entry.navigationPage);
+        if (!entry.isIncluded())
+            return;
+
+        const layout = this._window._preferencesLayout;
+        if (!entry.page) {
+            layout.revealRow(entry.sidebarRow);
+            return;
+        }
+        layout.showPage(entry.page);
+        entry.select();
         if (entry.dialog)
             entry.dialog.present();
+        if (!entry.focusRow)
+            return;
         for (let parent = entry.focusRow.get_parent(); parent; parent = parent.get_parent()) {
             if (parent instanceof Adw.ExpanderRow && parent.enable_expansion)
                 parent.expanded = true;

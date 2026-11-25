@@ -12,6 +12,7 @@ import {
     createPreferencesDialogButton,
     PreferencesOptionsDialog,
 } from './preferencesWidgets.js';
+import {bindPanelLabels, panelLabel} from './panelLabels.js';
 import {addSliderRow} from './sliderRow.js';
 
 export function createIntellihideOptionsButton(
@@ -49,7 +50,7 @@ class IntellihideOptionsDialog extends PreferencesOptionsDialog {
 
         const revealGroup = addGroup({
             title: _('Reveal'),
-            description: descriptions.reveal,
+            description: panelLabel(settings, descriptions.reveal),
         });
 
         const overviewRow = createSwitchRow(settings, {
@@ -59,16 +60,17 @@ class IntellihideOptionsDialog extends PreferencesOptionsDialog {
         });
         revealGroup.add(overviewRow);
 
-        revealGroup.add(createSwitchRow(settings, {
+        const pointerRevealRow = createSwitchRow(settings, {
             key: pointerRevealKey,
             title: _('Reveal on Pointer'),
-            subtitle: descriptions.pointerReveal,
-        }));
+            subtitle: panelLabel(settings, descriptions.pointerReveal),
+        });
+        revealGroup.add(pointerRevealRow);
 
         const edgeRevealRow = createSwitchRow(settings, {
             key: edgeReveal.key,
-            title: edgeReveal.title,
-            subtitle: edgeReveal.subtitle,
+            title: panelLabel(settings, edgeReveal.title),
+            subtitle: panelLabel(settings, edgeReveal.subtitle),
         });
         revealGroup.add(edgeRevealRow);
 
@@ -85,7 +87,7 @@ class IntellihideOptionsDialog extends PreferencesOptionsDialog {
             {
                 key: keys.revealMode,
                 title: _('Reveal Mode'),
-                subtitle: descriptions.revealMode,
+                subtitle: panelLabel(settings, descriptions.revealMode),
                 choices: [
                     {
                         value: AUTO_HIDE_REVEAL_MODE.INSTANT,
@@ -135,17 +137,17 @@ class IntellihideOptionsDialog extends PreferencesOptionsDialog {
 
         const hideGroup = addGroup({
             title: _('Hide'),
-            description: descriptions.hide,
+            description: panelLabel(settings, descriptions.hide),
         });
 
-        addSliderRow(
+        const hideDelayRow = addSliderRow(
             hideGroup,
             settings,
             {
                 key: keys.hideDelay,
                 unit: 'ms',
                 title: _('Hide Delay'),
-                subtitle: descriptions.hideDelay,
+                subtitle: panelLabel(settings, descriptions.hideDelay),
                 lower: 0,
                 upper: 2000,
                 step: 50,
@@ -153,6 +155,23 @@ class IntellihideOptionsDialog extends PreferencesOptionsDialog {
             connectSettings
         );
 
+        bindPanelLabels(settings, connectSettings, [
+            [revealGroup, 'description', descriptions.reveal],
+            [pointerRevealRow, 'subtitle', descriptions.pointerReveal],
+            [edgeRevealRow, 'title', edgeReveal.title],
+            [edgeRevealRow, 'subtitle', edgeReveal.subtitle],
+            [modeRow, 'subtitle', descriptions.revealMode],
+            [hideGroup, 'description', descriptions.hide],
+            [hideDelayRow, 'subtitle', descriptions.hideDelay],
+            [overviewRow, 'subtitle', [
+                _('Show the auto-hidden taskbar or Dock while the Overview is open'),
+                _('Show the auto-hidden panel or Dock while the Overview is open'),
+            ]],
+            [fullscreenRow, 'subtitle', [
+                _('Allow the pointer to reveal the taskbar or Dock over fullscreen applications'),
+                _('Allow the pointer to reveal the panel or Dock over fullscreen applications'),
+            ]],
+        ]);
         const disableHotEdgeWithPressure = () => {
             if (pressureRevealAtBottom(settings, keys.revealMode, positionKey))
                 settings.set_boolean('hot-edge-overview-enabled', false);

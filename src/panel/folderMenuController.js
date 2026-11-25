@@ -12,6 +12,7 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 
 import {shellMenusUseLightTheme} from '../themeUtils.js';
 import {closePopupMenu} from '../popupMenuUtils.js';
+import {usesPanelName} from '../shared/panelModeSettings.js';
 import {panelArrowSide, syncPanelMenuPosition} from './panelMenuPositioner.js';
 
 const FILE_ATTRIBUTES = [
@@ -141,7 +142,9 @@ export class FolderMenuController {
         const location = this._settings.get_string('folder-menu-uri');
         if (!location) {
             this._button.accessible_name = _('Folder menu');
-            this._showMessage(_('Choose a folder in Taskbar Settings'));
+            this._showMessage(usesPanelName(this._settings)
+                ? _('Choose a folder in Panel Settings')
+                : _('Choose a folder in Taskbar Settings'));
             return;
         }
 

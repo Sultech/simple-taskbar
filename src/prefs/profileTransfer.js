@@ -8,6 +8,8 @@ import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {bindPanelLabels} from './panelLabels.js';
+
 import {PANEL_PROFILE_STATE_KEYS} from '../shared/panelModeProfiles.js';
 import {pinnedItemIsValid} from '../shared/pinnedItemFormat.js';
 import {SETTINGS_BATCH_SIZE} from './preferencesDialogs.js';
@@ -30,11 +32,11 @@ const EXCLUDED_KEYS = new Set([
 ]);
 
 function isCancelled(error) {
-    return error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
+    return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
 }
 
 function showToast(window, title) {
-    window.add_toast(new Adw.Toast({title, timeout: 3}));
+    window._preferencesLayout.addToast(new Adw.Toast({title, timeout: 3}));
 }
 
 function createProfile(settings) {
@@ -133,7 +135,7 @@ function applyProfile(settings, values) {
     settings.apply();
 }
 
-async function exportProfile(file, settings) {
+async function exportProfile(file, settings, cancellable) {
     const contents = JSON.stringify(createProfile(settings), null, 2) + '\n';
     const bytes = new GLib.Bytes(new TextEncoder().encode(contents));
     const [success] = await file.replace_contents_bytes_async(
@@ -141,14 +143,14 @@ async function exportProfile(file, settings) {
         null,
         false,
         Gio.FileCreateFlags.REPLACE_DESTINATION,
-        null
+        cancellable
     );
     if (!success)
         throw new Error(_('The profile could not be exported.'));
 }
 
-async function importProfile(file, settings) {
-    const [contents] = await file.load_contents_async(null);
+async function importProfile(file, settings, cancellable) {
+    const [contents] = await file.load_contents_async(cancellable);
     const values = parseProfile(contents, settings);
     applyProfile(settings, values);
 }
@@ -157,7 +159,8 @@ export function addProfileTransferGroup(
     page,
     window,
     settings,
-    createSettings
+    createSettings,
+    connectSettings
 ) {
     const group = new Adw.PreferencesGroup({
         title: _('Profiles'),
@@ -167,8 +170,11 @@ export function addProfileTransferGroup(
 
     const row = new Adw.ActionRow({
         title: _('Export and Import Profiles'),
-        subtitle: _('Save Taskbar settings, Dock settings, and Start Menu pins to a file'),
     });
+    bindPanelLabels(settings, connectSettings, [[row, 'subtitle', [
+        _('Save Taskbar settings, Dock settings, and Start Menu pins to a file'),
+        _('Save Panel settings, Dock settings, and Start Menu pins to a file'),
+    ]]]);
     const exportButton = new Gtk.Button({
         label: _('Export…'),
         valign: Gtk.Align.CENTER,
@@ -180,6 +186,9 @@ export function addProfileTransferGroup(
     row.add_suffix(exportButton);
     row.add_suffix(importButton);
     group.add(row);
+
+    const cancellable = new Gio.Cancellable();
+    window.connect('close-request', () => cancellable.cancel());
 
     const setButtonsSensitive = sensitive => {
         exportButton.sensitive = sensitive;
@@ -208,10 +217,11 @@ export function addProfileTransferGroup(
 
             setButtonsSensitive(false);
             try {
-                await exportProfile(file, settings);
+                await exportProfile(file, settings, cancellable);
                 showToast(window, _('Profile exported.'));
             } catch (error) {
-                showOperationError(error);
+                if (!isCancelled(error))
+                    showOperationError(error);
             } finally {
                 setButtonsSensitive(true);
             }
@@ -234,10 +244,11 @@ export function addProfileTransferGroup(
 
             setButtonsSensitive(false);
             try {
-                await importProfile(file, createSettings());
+                await importProfile(file, createSettings(), cancellable);
                 showToast(window, _('Profile imported.'));
             } catch (error) {
-                showOperationError(error);
+                if (!isCancelled(error))
+                    showOperationError(error);
             } finally {
                 setButtonsSensitive(true);
             }

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sultech
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {bindPanelLabels, panelLabel, watchPanelLabels} from './panelLabels.js';
 import {createSwitchRow, addToggleChoiceRow} from './preferencesWidgets.js';
 
 export function addStartMenuAppearanceGroup({settings, connectSettings, menuAppearanceSubpage,
@@ -17,6 +18,13 @@ export function addStartMenuAppearanceGroup({settings, connectSettings, menuAppe
     });
 
     startMenuAppearanceGroup.add(followPanelThemeSwitch);
+    bindPanelLabels(settings, connectSettings, [
+        [followPanelThemeSwitch, 'title', [_('Follow Taskbar/Dock Theme'), _('Follow Panel/Dock Theme')]],
+        [followPanelThemeSwitch, 'subtitle', [
+            _('Use the taskbar or Dock’s effective light or dark appearance'),
+            _('Use the panel or Dock’s effective light or dark appearance'),
+        ]],
+    ]);
 
     const startMenuThemeRow = addToggleChoiceRow(
         startMenuAppearanceGroup,
@@ -45,9 +53,10 @@ export function addStartMenuAppearanceGroup({settings, connectSettings, menuAppe
     );
     updateStartMenuThemeRows();
 
-    const followPanelTransparencySubtitle = _(
-        'Use the taskbar’s configured transparency level'
-    );
+    const followPanelTransparencySubtitle = [
+        _('Use the taskbar’s configured transparency level'),
+        _('Use the panel’s configured transparency level'),
+    ];
     const panelBlurStartMenuTransparencySubtitle = _(
         'Disable Blur My Shell panel blur to use this option'
     );
@@ -60,9 +69,12 @@ export function addStartMenuAppearanceGroup({settings, connectSettings, menuAppe
     const followPanelTransparencySwitch = createSwitchRow(settings, {
         key: 'start-menu-follow-panel-transparency',
         title: _('Follow Taskbar Transparency'),
-        subtitle: followPanelTransparencySubtitle,
+        subtitle: panelLabel(settings, followPanelTransparencySubtitle),
     });
     startMenuAppearanceGroup.add(followPanelTransparencySwitch);
+    bindPanelLabels(settings, connectSettings, [
+        [followPanelTransparencySwitch, 'title', [_('Follow Taskbar Transparency'), _('Follow Panel Transparency')]],
+    ]);
     const updateStartMenuTransparencyRow = () => {
         const panelBlur = blurMyShellPanelBlurEnabled();
         const popupBlur = blurMyShellPopupBlurEnabled();
@@ -75,7 +87,7 @@ export function addStartMenuAppearanceGroup({settings, connectSettings, menuAppe
             !windowsXpThemeEnabled;
         if (!blocked) {
             followPanelTransparencySwitch.subtitle =
-                followPanelTransparencySubtitle;
+                panelLabel(settings, followPanelTransparencySubtitle);
         } else if (panelBlur && popupBlur) {
             followPanelTransparencySwitch.subtitle =
                 panelAndPopupBlurStartMenuTransparencySubtitle;
@@ -88,12 +100,7 @@ export function addStartMenuAppearanceGroup({settings, connectSettings, menuAppe
         }
     };
     onMenuChanged(updateStartMenuTransparencyRow);
-    connectSettings(
-        settings,
-        'changed::windows-xp-theme-enabled',
-        updateStartMenuTransparencyRow
-    );
-    updateStartMenuTransparencyRow();
+    watchPanelLabels(settings, connectSettings, updateStartMenuTransparencyRow);
 
     return updateStartMenuTransparencyRow;
 }

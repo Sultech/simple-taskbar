@@ -37,7 +37,11 @@ export function addAboutPage(window, extensionPath) {
         title: _('About'),
         icon_name: 'help-about-symbolic',
     });
-    window.add(page);
+    window._preferencesLayout.addSection({
+        title: page.title,
+        iconName: page.icon_name,
+        page,
+    });
 
     addHero(page, extensionPath);
     addLinks(page, window);
@@ -188,7 +192,7 @@ function addCryptoAddress(group, window, name, symbol, address) {
         window.get_display().get_clipboard().set_content(
             Gdk.ContentProvider.new_for_value(address)
         );
-        window.add_toast(new Adw.Toast({
+        window._preferencesLayout.addToast(new Adw.Toast({
             title: _('%s address copied').replace('%s', name),
             timeout: 2,
         }));

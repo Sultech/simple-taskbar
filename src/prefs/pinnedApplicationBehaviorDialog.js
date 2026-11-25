@@ -5,6 +5,8 @@ import GObject from 'gi://GObject';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {panelLabel} from './panelLabels.js';
+
 import {
     createPreferencesDialogButton,
     PreferencesOptionsDialog,
@@ -42,15 +44,19 @@ class PinnedApplicationBehaviorOptionsDialog extends PreferencesOptionsDialog {
         const {addGroup, connectSettings} = this._dialogContent;
         const applicationsGroup = addGroup({
             title: _('Pinned and Running Applications'),
-            description: _('Control which applications appear on the taskbar'),
+            description: settings.get_boolean('dock-mode') ? _('Control which applications appear on the Dock') : panelLabel(settings, [
+                _('Control which applications appear on the taskbar'),
+                _('Control which applications appear on the panel'),
+            ]),
         });
 
         const hidePinnedAppsSwitch = createSwitchRow(settings, {
             key: 'hide-pinned-taskbar-apps',
             title: _('Hide Pinned Applications'),
-            subtitle: _(
-                'Show pinned taskbar applications only while they are running'
-            ),
+            subtitle: settings.get_boolean('dock-mode') ? _('Show pinned Dock applications only while they are running') : panelLabel(settings, [
+                _('Show pinned taskbar applications only while they are running'),
+                _('Show pinned panel applications only while they are running'),
+            ]),
         });
         applicationsGroup.add(hidePinnedAppsSwitch);
 

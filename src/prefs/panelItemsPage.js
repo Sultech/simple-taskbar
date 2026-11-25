@@ -32,6 +32,8 @@ import {selectFolderMenuLocation} from './preferencesDialogs.js';
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
 import {axisPanelPositions} from './panelPositionChoices.js';
 import {addItemOrderGroups, connectItemMoveButtons, syncItemOrderRows} from './panelItemOrderRows.js';
+import {bindPanelLabels} from './panelLabels.js';
+import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {
     createShowDesktopButtonOptionsButton,
 } from './showDesktopButtonDialog.js';
@@ -55,11 +57,7 @@ export function addPanelItemsPage({
     panelPositions,
     followAppAlignmentSwitch,
 }) {
-    const panelGroup = new Adw.PreferencesGroup({
-        title: _('Taskbar Items'),
-        description: _('Configure optional taskbar items and the folder menu.'),
-    });
-    page.add(panelGroup);
+    const panelGroup = addCardGroup(page, {title: _('Taskbar Items')});
 
     const panelButtonPaddingRow = addSpinRow(
         panelGroup,
@@ -120,7 +118,10 @@ export function addPanelItemsPage({
             'Give the clock, Quick Settings and extension indicators the hover highlight style, size and corner radius of application icons'
         ),
     }, connectSettings);
-    panelGroup.add(followAppHighlightSwitch);
+    addIcon(panelButtonPaddingRow, 'simple-taskbar-item-spacing-symbolic');
+    addIcon(quickSettingsIconSpacingRow, 'simple-taskbar-item-spacing-symbolic');
+    addIcon(panelButtonCornerRadiusRow, 'simple-taskbar-corner-radius-symbolic');
+    panelGroup.add(addIcon(followAppHighlightSwitch, 'emblem-important-symbolic'));
     const syncPanelButtonPaddingSensitivity = () => {
         const enabled = !settings.get_boolean('windows-xp-theme-enabled');
         panelButtonPaddingRow.sensitive = enabled;
@@ -160,29 +161,34 @@ export function addPanelItemsPage({
         title: _('Modules'),
         subtitle: _('Optional features you can turn on or off'),
     });
-    panelGroup.add(modulesExpander);
+    panelGroup.add(addIcon(modulesExpander, 'application-x-addon-symbolic'));
     const moduleRows = {add: row => modulesExpander.add_row(row)};
-    for (const module of [
-        {key: 'tray-overflow-enabled', ...moduleLabels['tray-overflow']},
-        {
-            key: 'volume-mixer-enabled',
-            title: _('Application Volume Mixer'),
-            subtitle: _('Add per-application volume controls to Quick Settings'),
-        },
-    ])
-        addSwitchRow(moduleRows, settings, module);
+    const {row: trayModuleRow} = addSwitchRow(moduleRows, settings, {
+        key: 'tray-overflow-enabled',
+        ...moduleLabels['tray-overflow'],
+    });
+    addIcon(trayModuleRow, 'pan-up-symbolic');
+    const {row: volumeMixerRow} = addSwitchRow(moduleRows, settings, {
+        key: 'volume-mixer-enabled',
+        title: _('Application Volume Mixer'),
+        subtitle: _('Add per-application volume controls to Quick Settings'),
+    });
+    addIcon(volumeMixerRow, 'multimedia-volume-control-symbolic');
     const {row: focusedAppModuleRow} = addSwitchRow(moduleRows, settings, {
         key: 'focused-app-visible',
         ...moduleLabels['focused-app'],
     });
-    addSwitchRow(moduleRows, settings, {
+    addIcon(focusedAppModuleRow, 'focus-windows-symbolic');
+    const {row: folderMenuModuleRow} = addSwitchRow(moduleRows, settings, {
         key: 'folder-menu-enabled',
         ...moduleLabels['folder-menu'],
     });
+    addIcon(folderMenuModuleRow, 'folder-symbolic');
 
     const folderMenuLocationRow = new Adw.ActionRow({
         title: _('Folder Menu Location'),
     });
+    addIcon(folderMenuLocationRow, 'folder-open-symbolic');
     const chooseFolderButton = new Gtk.Button({
         label: _('Choose…'),
         valign: Gtk.Align.CENTER,
@@ -377,6 +383,29 @@ export function addPanelItemsPage({
         );
         panelOrderRows.set(id, controls);
     }
+    bindPanelLabels(settings, connectSettings, [
+        [panelGroup.group, 'title', [_('Taskbar Items'), _('Panel Items')]],
+        [panelButtonPaddingRow, 'title', [_('Taskbar Button Padding'), _('Panel Button Padding')]],
+        [panelButtonPaddingRow, 'subtitle', [
+            _('Space between taskbar buttons. Use -1 for automatic: Just Perfection’s value when it is configured, otherwise 3 px'),
+            _('Space between panel buttons. Use -1 for automatic: Just Perfection’s value when it is configured, otherwise 3 px'),
+        ]],
+        [panelButtonCornerRadiusRow, 'title', [_('Taskbar Buttons Corner Radius'), _('Panel Buttons Corner Radius')]],
+        [panelButtonCornerRadiusRow, 'subtitle', [
+            _('Rounding of the clock, Quick Settings and other taskbar item highlights. Use -1 for the theme default'),
+            _('Rounding of the clock, Quick Settings and other panel item highlights. Use -1 for the theme default'),
+        ]],
+        [trayModuleRow, 'subtitle', [_('Gather application tray icons behind a taskbar arrow'), _('Gather application tray icons behind a panel arrow')]],
+        [panelOrderRows.get('tray-overflow').row, 'subtitle', [
+            _('Gather application tray icons behind a taskbar arrow'),
+            _('Gather application tray icons behind a panel arrow'),
+        ]],
+        [panelOrderGroups.get('left').group, 'description', [
+            _('Move items only within their current taskbar position.'),
+            _('Move items only within their current panel position.'),
+        ]],
+        [panelOrderRows.get('applications').row, 'subtitle', [_('Taskbar applications'), _('Panel applications')]],
+    ]);
     const syncPanelAxis = () => {
         const positions = axisPanelPositions(settings.get_string('panel-position'), panelPositions);
         const vertical = panelIsVertical(settings);
@@ -391,7 +420,7 @@ export function addPanelItemsPage({
             'center',
             'right',
         ].entries()) {
-            panelOrderGroups.get(position).title = groupTitles[index];
+            panelOrderGroups.get(position).group.title = groupTitles[index];
             panelOrderRows.get(`${position}-box`).row.title = boxTitles[index];
             panelOrderRows.get(`${position}-box`).setChoices([
                 positions[index],

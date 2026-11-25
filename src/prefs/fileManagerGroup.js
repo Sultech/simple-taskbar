@@ -4,6 +4,7 @@
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {isDefaultPanelWithoutDock} from '../shared/panelModeProfiles.js';
+import {bindPanelLabels} from './panelLabels.js';
 import {createSwitchRow} from './preferencesWidgets.js';
 
 export function addFileManagerGroup(page, settings, connectSettings) {
@@ -14,8 +15,11 @@ export function addFileManagerGroup(page, settings, connectSettings) {
     const placesRow = createSwitchRow(settings, {
         key: 'nautilus-places-enabled',
         title: _('Nautilus Folder Shortcuts'),
-        subtitle: _('Show common folders in the menu of the Files icon on the taskbar or Dock'),
     });
+    bindPanelLabels(settings, connectSettings, [[placesRow, 'subtitle', [
+        _('Show common folders in the menu of the Files icon on the taskbar or Dock'),
+        _('Show common folders in the menu of the Files icon on the panel or Dock'),
+    ]]]);
     group.add(placesRow);
     group.add(createSwitchRow(settings, {
         key: 'super-e-file-manager-enabled',

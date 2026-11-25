@@ -12,6 +12,7 @@ import {
     PreferencesOptionsDialog,
     createSwitchRow,
 } from './preferencesWidgets.js';
+import {bindPanelLabels} from './panelLabels.js';
 import {clockStyleKey} from '../shared/panelModeSettings.js';
 
 export function createClockOptionsButton(settings) {
@@ -71,15 +72,13 @@ class ClockOptionsDialog extends PreferencesOptionsDialog {
 
         const styleGroup = addGroup({
             title: _('Clock Style'),
-            description: _('Choose how the taskbar shows the time and date'),
         });
-        addToggleChoiceRow(
+        const styleRow = addToggleChoiceRow(
             styleGroup,
             settings,
             {
                 key: this._styleKey,
                 title: _('Style'),
-                subtitle: _('Windows uses a lighter font and stacks the time above the date or weekday when the taskbar has room'),
                 choices: [
                     {value: 'gnome', label: _('GNOME')},
                     {value: 'windows', label: _('Windows')},
@@ -87,6 +86,16 @@ class ClockOptionsDialog extends PreferencesOptionsDialog {
             },
             connectSettings
         );
+        bindPanelLabels(settings, connectSettings, [
+            [styleGroup, 'description', [
+                _('Choose how the taskbar shows the time and date'),
+                _('Choose how the panel shows the time and date'),
+            ]],
+            [styleRow, 'subtitle', [
+                _('Windows uses a lighter font and stacks the time above the date or weekday when the taskbar has room'),
+                _('Windows uses a lighter font and stacks the time above the date or weekday when the panel has room'),
+            ]],
+        ]);
         const dateOrderRow = addToggleChoiceRow(
             styleGroup,
             settings,

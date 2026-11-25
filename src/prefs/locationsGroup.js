@@ -6,6 +6,8 @@ import Adw from 'gi://Adw';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {COMMON_FOLDERS, commonFolderKey} from '../shared/commonFolders.js';
+import {addLocationsPreview} from './locationsPreview.js';
+import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {createSwitchRow} from './preferencesWidgets.js';
 
 function commonFolderLabels() {
@@ -29,77 +31,88 @@ export function commonFolderSwitchOptions(prefix) {
     }));
 }
 
+function addLocationSwitch(card, settings, {key, title, tooltip, iconName}) {
+    const row = createSwitchRow(settings, {key, title});
+    row.tooltip_text = tooltip;
+    card.add(addIcon(row, iconName));
+    return row;
+}
+
 function addDriveOptionsGroup(page, settings) {
-    const group = page.addGroup({
-        title: _('Drive and Volume Options'),
-        description: _('Choose which drives and network volumes appear'),
-    });
-    group.add(createSwitchRow(settings, {
+    const card = addCardGroup(page, {title: _('Drive and Volume Options')});
+    card.group.tooltip_text = _('Choose which drives and network volumes appear');
+    addLocationSwitch(card, settings, {
         key: 'locations-show-mounted-only',
         title: _('Only Show Mounted Drives'),
-        subtitle: _('Hide drives that are connected but not mounted'),
-    }));
-    group.add(createSwitchRow(settings, {
+        tooltip: _('Hide drives that are connected but not mounted'),
+        iconName: 'drive-removable-media-symbolic',
+    });
+    addLocationSwitch(card, settings, {
         key: 'locations-show-network',
         title: _('Include Network Volumes'),
-        subtitle: _('Include network-mounted locations'),
-    }));
-    return group;
+        tooltip: _('Include network-mounted locations'),
+        iconName: 'network-server-symbolic',
+    });
+    return card.group;
 }
 
 function createCommonFoldersRow(settings) {
     const row = new Adw.ExpanderRow({
         title: _('Common Folders'),
-        subtitle: _('Choose which common folders appear'),
+        tooltip_text: _('Choose which common folders appear'),
     });
-    for (const option of commonFolderSwitchOptions('locations'))
-        row.add_row(createSwitchRow(settings, option));
-    return row;
-}
-
-function createLocationSeparatorRow(settings) {
-    return createSwitchRow(settings, {
-        key: 'show-location-separator',
-        title: _('Show Location Separator'),
-        subtitle: _('Show a line between applications and locations'),
-    });
+    for (const {subtitle, ...option} of commonFolderSwitchOptions('locations')) {
+        const folder = createSwitchRow(settings, option);
+        folder.tooltip_text = subtitle;
+        row.add_row(folder);
+    }
+    return addIcon(row, 'folder-open-symbolic');
 }
 
 function addScopeLocationsGroup(page, settings, {
     prefix,
     title,
     description,
-    locationsSubtitle,
-    trashSubtitle,
-    mountsSubtitle,
+    locationsTooltip,
+    trashTooltip,
+    mountsTooltip,
 }) {
-    const group = page.addGroup({title, description});
-    const locationsRow = createSwitchRow(settings, {
+    const card = addCardGroup(page, {title});
+    card.group.tooltip_text = description;
+    const locationsRow = addLocationSwitch(card, settings, {
         key: `${prefix}-show-locations`,
         title: _('Show Locations'),
-        subtitle: locationsSubtitle,
+        tooltip: locationsTooltip,
+        iconName: 'folder-symbolic',
     });
-    const minimizedWindowsRow = createSwitchRow(settings, {
+    const minimizedWindowsRow = addLocationSwitch(card, settings, {
         key: `${prefix}-show-minimized-windows`,
         title: _('Show Minimized Window Previews'),
-        subtitle: _('Show clickable window thumbnails before folders, drives, and Trash'),
+        tooltip: _('Show clickable window thumbnails before folders, drives, and Trash'),
+        iconName: 'window-minimize-symbolic',
     });
-    const separatorRow = createLocationSeparatorRow(settings);
-    const trashRow = createSwitchRow(settings, {
+    const separatorRow = addLocationSwitch(card, settings, {
+        key: 'show-location-separator',
+        title: _('Show Location Separator'),
+        tooltip: _('Show a line between applications and locations'),
+        iconName: 'object-flip-horizontal-symbolic',
+    });
+    const trashRow = addLocationSwitch(card, settings, {
         key: `${prefix}-show-trash`,
         title: _('Show Trash'),
-        subtitle: trashSubtitle,
+        tooltip: trashTooltip,
+        iconName: 'user-trash-symbolic',
     });
-    const mountsRow = createSwitchRow(settings, {
+    const mountsRow = addLocationSwitch(card, settings, {
         key: `${prefix}-show-mounts`,
         title: _('Show Drives and Volumes'),
-        subtitle: mountsSubtitle,
+        tooltip: mountsTooltip,
+        iconName: 'drive-harddisk-symbolic',
     });
     const foldersRow = createCommonFoldersRow(settings);
-    for (const row of [locationsRow, minimizedWindowsRow, separatorRow, trashRow, mountsRow, foldersRow])
-        group.add(row);
+    card.add(foldersRow);
     return {
-        group,
+        group: card.group,
         locationsRow,
         mountsRow,
         dependentRows: [minimizedWindowsRow, separatorRow, trashRow, mountsRow, foldersRow],
@@ -112,22 +125,26 @@ export function addLocationsGroup({
     dockPage,
     settings,
     connectSettings,
+    previewThemes,
 }) {
+    const folderLabels = commonFolderLabels();
+    addLocationsPreview(page, settings, connectSettings, {prefix: 'taskbar', previewTheme: previewThemes.panel, folderLabels});
+    addLocationsPreview(dockPage, settings, connectSettings, {prefix: 'dock', previewTheme: previewThemes.dock, folderLabels});
     const taskbar = addScopeLocationsGroup(page, settings, {
         prefix: 'taskbar',
         title: _('Taskbar Locations'),
         description: _('Choose which folders, drives, and Trash appear with taskbar applications'),
-        locationsSubtitle: _('Display selected locations after taskbar applications'),
-        trashSubtitle: _('Add the Trash to the taskbar'),
-        mountsSubtitle: _('Add mounted or connected drives to the taskbar'),
+        locationsTooltip: _('Display selected locations after taskbar applications'),
+        trashTooltip: _('Add the Trash to the taskbar'),
+        mountsTooltip: _('Add mounted or connected drives to the taskbar'),
     });
     const dock = addScopeLocationsGroup(dockPage, settings, {
         prefix: 'dock',
         title: _('Dock Locations'),
         description: _('Choose which folders, drives, and Trash appear with Dock applications'),
-        locationsSubtitle: _('Display selected locations after Dock applications'),
-        trashSubtitle: _('Add the Trash to the Dock'),
-        mountsSubtitle: _('Add mounted or connected drives to the Dock'),
+        locationsTooltip: _('Display selected locations after Dock applications'),
+        trashTooltip: _('Add the Trash to the Dock'),
+        mountsTooltip: _('Add mounted or connected drives to the Dock'),
     });
 
     const syncAvailability = () => {
@@ -135,13 +152,11 @@ export function addLocationsGroup({
             'windows-xp-theme-enabled'
         );
         const defaultPanel = settings.get_boolean('default-gnome-panel');
-        for (const group of [taskbar.group, taskbar.driveOptionsGroup])
-            group.visible = !defaultPanel;
+        const dockMode = settings.get_boolean('dock-mode');
         if (xpEnabled && taskbar.locationsRow.active)
             taskbar.locationsRow.active = false;
-        taskbar.locationsRow.sensitive = !xpEnabled;
-        taskbar.group.sensitive = !defaultPanel && !xpEnabled;
-        dock.group.sensitive = settings.get_boolean('dock-mode') && !xpEnabled;
+        taskbar.group.sensitive = !defaultPanel && !dockMode && !xpEnabled;
+        dock.group.sensitive = dockMode && !xpEnabled;
         const taskbarEnabled = taskbar.group.sensitive && taskbar.locationsRow.active;
         const dockEnabled = dock.group.sensitive && dock.locationsRow.active;
         for (const row of taskbar.dependentRows)

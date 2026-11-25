@@ -8,6 +8,7 @@ import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {bindPanelLabels, panelLabel} from './panelLabels.js';
 import {normalizeAccelerator} from '../shared/keybindingUtils.js';
 import {
     isDefaultPanelWithoutDock,
@@ -16,12 +17,13 @@ import {
 
 export const SETTINGS_BATCH_SIZE = 255;
 
-export function confirmReset(window, createSettings) {
+function confirmReset(window, settings, createSettings) {
     const dialog = new Adw.AlertDialog({
         heading: _('Reset all settings?'),
-        body: _(
-            'This will restore taskbar and Start Menu settings. Pinned taskbar apps and Start Menu items, including folders and their order, will be kept.'
-        ),
+        body: panelLabel(settings, [
+            _('This will restore taskbar and Start Menu settings. Pinned taskbar apps and Start Menu items, including folders and their order, will be kept.'),
+            _('This will restore panel and Start Menu settings. Pinned apps and Start Menu items, including folders and their order, will be kept.'),
+        ]),
     });
     dialog.add_response('cancel', _('Cancel'));
     dialog.add_response('reset', _('Reset'));
@@ -72,7 +74,7 @@ export function confirmReset(window, createSettings) {
     });
 }
 
-export function addResetGroup(page, window, createSettings) {
+export function addResetGroup(page, window, settings, createSettings, connectSettings) {
     const resetGroup = new Adw.PreferencesGroup({
         title: _('Reset'),
         description: _('Restore the default settings'),
@@ -81,15 +83,18 @@ export function addResetGroup(page, window, createSettings) {
 
     const resetRow = new Adw.ActionRow({
         title: _('Reset All Settings'),
-        subtitle: _('Restore defaults without changing pinned taskbar apps or Start Menu items'),
     });
+    bindPanelLabels(settings, connectSettings, [[resetRow, 'subtitle', [
+        _('Restore defaults without changing pinned taskbar apps or Start Menu items'),
+        _('Restore defaults without changing pinned apps or Start Menu items'),
+    ]]]);
     const resetButton = new Gtk.Button({
         label: _('Reset…'),
         valign: Gtk.Align.CENTER,
     });
     resetButton.add_css_class('destructive-action');
     resetButton.connect('clicked', () => {
-        confirmReset(window, createSettings);
+        confirmReset(window, settings, createSettings);
     });
     resetRow.add_suffix(resetButton);
     resetRow.activatable_widget = resetButton;

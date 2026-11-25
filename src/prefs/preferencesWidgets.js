@@ -439,12 +439,13 @@ export function addColorRow(group, settings, {
     key,
     title,
 }, connectSettings) {
-    const dialog = new Gtk.ColorDialog({title});
+    const dialog = new Gtk.ColorDialog();
     const button = new Gtk.ColorDialogButton({
         dialog,
         valign: Gtk.Align.CENTER,
     });
     const row = new Adw.ActionRow({title});
+    row.bind_property('title', dialog, 'title', GObject.BindingFlags.SYNC_CREATE);
     row.add_suffix(button);
     row.activatable_widget = button;
 

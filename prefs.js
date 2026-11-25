@@ -10,9 +10,11 @@ import {
 } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {addApplicationIconsGroup} from './src/prefs/applicationIconsGroup.js';
+import {addEmptyBarScrollCard} from './src/prefs/applicationInteractionGroup.js';
 import {addDockAppearanceGroup} from './src/prefs/dockAppearanceGroup.js';
 import {addDockBehaviorGroup} from './src/prefs/dockBehaviorGroup.js';
 import {addTaskbarBehaviorGroup} from './src/prefs/taskbarBehaviorGroup.js';
+import {createBarPreviewTheme} from './src/prefs/barAppearancePreview.js';
 import {createBlurMyShellState} from './src/prefs/blurMyShellState.js';
 import {addPanelAppearancePage} from './src/prefs/panelAppearancePage.js';
 import {addPanelItemsPage} from './src/prefs/panelItemsPage.js';
@@ -21,8 +23,10 @@ import {addLocationsGroup} from './src/prefs/locationsGroup.js';
 import {addStartMenuPage} from './src/prefs/startMenuPage.js';
 import {SettingsSignalTracker} from './src/prefs/settingsSignalTracker.js';
 import {SettingsSearchController} from './src/prefs/settingsSearchController.js';
-import {addGeneralPage} from './src/prefs/generalPage.js';
-import {addDockHub, addTaskbarHub} from './src/prefs/panelSettingsHubs.js';
+import {addFeaturesSection, addProfilesPage} from './src/prefs/featuresSection.js';
+import {addModesPage} from './src/prefs/panelModeGroup.js';
+import {addAppearancePage, addAppsSection, addAutoHidePage, addBarBehaviorPage, addItemsPage, addLocationsPage, addSizePage} from './src/prefs/panelSubpages.js';
+import {PreferencesLayout} from './src/prefs/preferencesLayout.js';
 import {addAboutPage} from './src/prefs/aboutPage.js';
 import {createRoutedSettings} from './src/shared/routedSettings.js';
 export default class SimpleTaskbarPreferences extends ExtensionPreferences {
@@ -30,9 +34,11 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         Gtk.IconTheme.get_for_display(window.get_display()).add_search_path(
             `${this.path}/icons/scalable/actions`
         );
-        window.set_default_size(640, 740);
+        window.set_default_size(960, 760);
         window.set_search_enabled(false);
+        window._preferencesLayout = new PreferencesLayout(window);
         window._settingsSearch = new SettingsSearchController(window);
+        window._preferencesLayout.addHeaderButton(window._settingsSearch.createButton());
         const createSettings = () => createRoutedSettings(this.getSettings(),
             this.getSettings(`${this.metadata['settings-schema']}.legacy`));
         window._settings = createSettings();
@@ -41,45 +47,48 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         window.connect('close-request', () => {
             window._settingsSearch.destroy();
             window._settingsSearch = null;
+            window._preferencesLayout.destroy();
+            window._preferencesLayout = null;
             settingsSignalTracker.destroy();
         });
         const connectSettings = (object, signal, callback) =>
             settingsSignalTracker.connect(object, signal, callback);
-        const blurMyShell = createBlurMyShellState(connectSettings);
+        const blurMyShell = createBlurMyShellState(settings, connectSettings);
         const blurMyShellPanelBlurEnabled =
             blurMyShell.blurMyShellPanelBlurEnabled;
+        const previewThemes = {
+            panel: createBarPreviewTheme(settings, connectSettings, {dock: false, blurActive: blurMyShellPanelBlurEnabled}),
+            dock: createBarPreviewTheme(settings, connectSettings, {dock: true, blurActive: blurMyShell.dockBlurActive}),
+        };
         const panelPositions = [
             {value: 'left', label: _('Left')},
             {value: 'center', label: _('Center')},
             {value: 'right', label: _('Right')},
         ];
 
-        const generalPage = addGeneralPage({window, settings, createSettings, connectSettings});
+        const modesPage = addModesPage({window, settings, createSettings, connectSettings});
 
-        const taskbarPage = new Adw.PreferencesPage({
-            title: _('Taskbar'),
-            icon_name: 'preferences-desktop-appearance-symbolic',
-        });
-        window.add(taskbarPage);
-        const taskbar = addTaskbarHub({window, page: taskbarPage, settings, connectSettings});
-
-        const dockPage = new Adw.PreferencesPage({
-            title: _('Dock'),
-            icon_name: 'simple-taskbar-dock-symbolic',
-        });
-        window.add(dockPage);
-        const dock = addDockHub({window, page: dockPage, settings, connectSettings});
-
+        const layout = window._preferencesLayout;
+        const size = addSizePage({window, settings, connectSettings});
+        const appearance = addAppearancePage({window, settings, connectSettings});
+        const appPages = addAppsSection({window, settings, connectSettings});
+        const locations = addLocationsPage({window, settings, connectSettings});
+        const autoHide = addAutoHidePage({window, settings, connectSettings});
+        const items = addItemsPage({window, settings, connectSettings});
+        const barBehavior = addBarBehaviorPage({window, settings, connectSettings});
         const startMenuPage = new Adw.PreferencesPage({
             title: _('Start Menu'),
             icon_name: 'view-app-grid-symbolic',
         });
-        window.add(startMenuPage);
+        const startMenuSection = layout.addSection({
+            title: startMenuPage.title,
+            iconName: startMenuPage.icon_name,
+            page: startMenuPage,
+        });
         const startMenu = addStartMenuPage({
             window,
             page: startMenuPage,
-            taskbarPage,
-            dockPage,
+            section: startMenuSection,
             settings,
             extensionPath: this.path,
             panelPositions,
@@ -89,21 +98,25 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         });
         blurMyShell.setStartMenuSync(startMenu.syncTransparency);
 
+        addFeaturesSection({window, settings, connectSettings});
+        const profilesPage = addProfilesPage({window, settings, createSettings, connectSettings});
+
         const icons = addApplicationIconsGroup({
-            pages: taskbar,
-            dockPages: dock,
+            appPages,
+            previewThemes,
             settings,
             connectSettings,
             panelPositions,
         });
 
         const panelAppearance = addPanelAppearancePage({
-            sizePage: taskbar.size,
-            appearancePage: taskbar.appearance,
+            sizePage: size.panel,
+            appearancePage: appearance.panel,
             settings,
             connectSettings,
             createSettings,
             blurMyShellPanelBlurEnabled,
+            previewTheme: previewThemes.panel,
             iconSizeRow: icons.iconSizeRow,
             iconSpacingRow: icons.iconSpacingRow,
             iconEdgePaddingRow: icons.iconEdgePaddingRow,
@@ -112,67 +125,91 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
             syncLabelSensitivity: icons.syncLabelSensitivity,
         });
         blurMyShell.setPanelSyncs(
-            panelAppearance.syncTransparency,
+            () => {
+                panelAppearance.syncTransparency();
+                previewThemes.panel.refresh();
+            },
             panelAppearance.syncCustomColor
         );
 
         const dockAppearance = addDockAppearanceGroup({
-            sizePage: dock.size,
-            appearancePage: dock.appearance,
+            sizePage: size.dock,
+            appearancePage: appearance.dock,
             settings,
             connectSettings,
             createSettings,
-            blurMyShellPanelBlurEnabled,
-            blurMyShellDockBlurEnabled: blurMyShell.blurMyShellDockBlurEnabled,
+            dockBlurAvailable: blurMyShell.dockBlurAvailable,
+            dockBlurActive: blurMyShell.dockBlurActive,
+            previewTheme: previewThemes.dock,
         });
         blurMyShell.setDockPanelSyncs(
-            dockAppearance.syncTransparency,
+            () => {
+                dockAppearance.syncTransparency();
+                previewThemes.dock.refresh();
+            },
             dockAppearance.syncCustomColor
         );
 
+        addEmptyBarScrollCard(barBehavior.panel, settings, connectSettings, {dock: false});
         addTaskbarBehaviorGroup({
-            visibilityPage: taskbar.visibility,
-            behaviorPage: taskbar.behavior,
+            visibilityPage: autoHide.panel,
+            behaviorPage: barBehavior.panel,
             settings,
             connectSettings,
             isolateMonitorsSwitch: icons.isolateMonitorsSwitch,
+            previewTheme: previewThemes.panel,
         });
+        addEmptyBarScrollCard(barBehavior.dock, settings, connectSettings, {dock: true});
         addDockBehaviorGroup({
-            visibilityPage: dock.visibility,
-            behaviorPage: dock.behavior,
+            visibilityPage: autoHide.dock,
+            behaviorPage: barBehavior.dock,
             settings,
             connectSettings,
+            previewTheme: previewThemes.dock,
         });
 
         addPanelItemsPage({
             window,
             settings,
             connectSettings,
-            page: taskbar.items,
+            page: items.panel,
             panelPositions,
             followAppAlignmentSwitch: startMenu.followAppAlignmentSwitch,
         });
         addDockItemsPage({
-            page: dock.items,
+            page: items.dock,
             settings,
             connectSettings,
             panelPositions,
         });
 
         addLocationsGroup({
-            page: taskbar.locations,
-            dockPage: dock.locations,
+            page: locations.panel,
+            dockPage: locations.dock,
+            previewThemes,
             settings,
             connectSettings,
         });
 
         addAboutPage(window, this.path);
         window._settingsSearch.setPages([
-            generalPage,
-            taskbarPage,
-            dockPage,
+            modesPage,
             startMenuPage,
+            profilesPage,
         ]);
-        window._settingsSearch.addWindowButton();
+        layout.attach();
+
+        const showRequestedPage = () => {
+            const target = settings.get_string('target-prefs-page');
+            if (target === 'start-menu')
+                layout.showPage(startMenuPage);
+            else if (target === 'taskbar' || target === 'dock')
+                size.show(target === 'dock');
+
+            if (target)
+                settings.set_string('target-prefs-page', '');
+        };
+        connectSettings(settings, 'changed::target-prefs-page', showRequestedPage);
+        showRequestedPage();
     }
 }

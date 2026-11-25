@@ -16,6 +16,14 @@ export const DOCK_FLOATING_KEYS = Object.freeze([
     'dock-panel-mode-floating',
 ]);
 
+export function usesPanelName(settings) {
+    return !settings.get_boolean('windows-10-theme-enabled') &&
+        !settings.get_boolean('windows-xp-theme-enabled') &&
+        (settings.get_boolean('default-gnome-panel') ||
+            settings.get_boolean('dock-mode') ||
+            settings.get_boolean('macos-dock-theme-enabled'));
+}
+
 function panelGeometryModesAvailable(settings) {
     return !settings.isDock &&
         !settings.get_boolean('windows-xp-theme-enabled');

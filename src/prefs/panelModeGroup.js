@@ -74,12 +74,19 @@ function applyMode(settings, mode) {
         settings.set_boolean('dock-mode', false);
 }
 
-export function addPanelModeGroup({
-    page,
+export function addModesPage({
+    window,
     settings,
     createSettings,
     connectSettings,
 }) {
+    const page = new Adw.PreferencesPage({title: _('Modes')});
+    window._preferencesLayout.addSection({
+        title: page.title,
+        iconName: 'preferences-system-symbolic',
+        page,
+    });
+
     const group = new Adw.PreferencesGroup({
         title: _('Mode'),
         description: _('Choose your desktop layout'),
@@ -204,4 +211,5 @@ export function addPanelModeGroup({
     ])
         connectSettings(settings, `changed::${key}`, syncModes);
     syncModes();
+    return page;
 }
