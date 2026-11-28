@@ -4,6 +4,8 @@
 import Adw from 'gi://Adw';
 import Gtk from 'gi://Gtk';
 
+import Cairo from 'cairo';
+
 const CARD_WIDTH = 140;
 const CARD_HEIGHT = 88;
 const SCREEN_INSET = 5;
@@ -98,7 +100,7 @@ function drawScreen(cr, width, height, palette, drawContent) {
     cr.fill();
     const highlight = palette.selected
         ? rgb(palette.accent)
-        : foreground.map(channel => 0.5 + (channel - 0.5) * 0.6);
+        : foreground.map(channel => 0.5 + (channel - 0.5) * 0.25);
     drawContent(screen, foreground, highlight);
     cr.restore();
     if (palette.selected) {
@@ -144,6 +146,8 @@ export function drawDockMode(cr, width, height, palette) {
     drawDockEdge('bottom', () => 'top', () => ({short: true, floating: true}))(cr, width, height, palette);
 }
 
+const MACOS_ICON_COLORS = [[0.21, 0.52, 0.89], [0.9, 0.38, 0], [0.2, 0.82, 0.48], [0.94, 0.3, 0.4]];
+
 export function drawMacosDockMode(cr, width, height, palette) {
     drawScreen(cr, width, height, palette, (screen, foreground) => {
         fillRectangle(cr, edgeRectangle(screen, 'top', PANEL_THICKNESS), foreground, 0.3);
@@ -153,6 +157,13 @@ export function drawMacosDockMode(cr, width, height, palette) {
         setColor(cr, foreground, 0.3);
         cr.setLineWidth(0.8);
         cr.stroke();
+        const icon = bar.height * 0.6;
+        const gap = (bar.width - MACOS_ICON_COLORS.length * icon) / (MACOS_ICON_COLORS.length + 1);
+        MACOS_ICON_COLORS.forEach((color, index) => {
+            roundedRectangle(cr, bar.x + gap + index * (icon + gap), bar.y + (bar.height - icon) / 2, icon, icon, icon * 0.3);
+            setColor(cr, color);
+            cr.fill();
+        });
     });
 }
 
@@ -185,7 +196,7 @@ export function drawWindows10Mode(cr, width, height, palette) {
     });
 }
 
-export function addChoiceCards(group, {choices, columns, onSelected, connectSettings}) {
+export function addChoiceCards(group, {choices, columns, onSelected, connectSettings, buttonGroup = null}) {
     const styleManager = Adw.StyleManager.get_default();
     const container = new Gtk.Grid({
         column_spacing: CARD_SPACING,
@@ -193,7 +204,7 @@ export function addChoiceCards(group, {choices, columns, onSelected, connectSett
         column_homogeneous: true,
     });
     const cards = new Map();
-    let firstButton = null;
+    let firstButton = buttonGroup;
     let syncing = false;
     const syncSelection = () => {
         for (const {button, area, label} of cards.values()) {
@@ -204,7 +215,7 @@ export function addChoiceCards(group, {choices, columns, onSelected, connectSett
             area.queue_draw();
         }
     };
-    for (const [index, {value, label, draw}] of choices.entries()) {
+    for (const [index, {value, label, draw, tooltip = null}] of choices.entries()) {
         const area = new Gtk.DrawingArea({
             content_width: CARD_WIDTH,
             content_height: CARD_HEIGHT,
@@ -228,6 +239,7 @@ export function addChoiceCards(group, {choices, columns, onSelected, connectSett
             child: content,
             group: firstButton,
             hexpand: true,
+            tooltip_text: tooltip,
             css_classes: ['simple-taskbar-thumbnail'],
         });
         firstButton ??= button;
@@ -258,10 +270,61 @@ export function addChoiceCards(group, {choices, columns, onSelected, connectSett
     connectSettings(styleManager, 'notify::dark', redraw);
 
     return {
+        firstButton,
+        has: value => cards.has(value),
         setActive: value => {
             syncing = true;
             cards.get(value).button.active = true;
             syncing = false;
         },
     };
+}
+
+const THEME_COLORS = {
+    light: {screen: [0.9, 0.9, 0.92], window: [1, 1, 1], bar: [0.97, 0.97, 0.98]},
+    dark: {screen: [0.2, 0.2, 0.22], window: [0.3, 0.3, 0.33], bar: [0.1, 0.1, 0.11]},
+};
+
+function paintTheme(cr, screen, colors) {
+    fillRectangle(cr, screen, colors.screen);
+    fillRectangle(cr, {
+        x: screen.x + screen.width * 0.28,
+        y: screen.y + screen.height * 0.25,
+        width: screen.width * 0.44,
+        height: screen.height * 0.4,
+    }, colors.window, 1, 3);
+    fillRectangle(cr, edgeRectangle(screen, 'bottom', BAR_THICKNESS), colors.bar);
+}
+
+export function drawThemeChoice(theme) {
+    return (cr, width, height, palette) => drawScreen(cr, width, height, palette, screen => {
+        if (theme !== 'system') {
+            paintTheme(cr, screen, THEME_COLORS[theme]);
+            return;
+        }
+        paintTheme(cr, screen, THEME_COLORS.light);
+        cr.moveTo(screen.x + screen.width, screen.y);
+        cr.lineTo(screen.x + screen.width, screen.y + screen.height);
+        cr.lineTo(screen.x, screen.y + screen.height);
+        cr.closePath();
+        cr.clip();
+        paintTheme(cr, screen, THEME_COLORS.dark);
+    });
+}
+
+export function paintHighlightTexture(cr, {x, y, width, height}, {glass, color, radius}) {
+    roundedRectangle(cr, x, y, width, height, radius);
+    if (glass) {
+        const gradient = new Cairo.LinearGradient(0, y, 0, y + height);
+        gradient.addColorStopRGBA(0, ...color, 0.36);
+        gradient.addColorStopRGBA(1, ...color, 0.06);
+        cr.setSource(gradient);
+        cr.fillPreserve();
+        setColor(cr, color, 0.34);
+        cr.setLineWidth(1);
+        cr.stroke();
+    } else {
+        setColor(cr, color, 0.26);
+        cr.fill();
+    }
 }

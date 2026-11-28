@@ -17,6 +17,15 @@ const STYLESHEET = `
 .simple-taskbar-thumbnail:hover {
     background: alpha(currentColor, 0.05);
 }
+.simple-taskbar-feature-tile {
+    padding: 12px;
+}
+.simple-taskbar-feature-tile label {
+    font-weight: normal;
+}
+.simple-taskbar-feature-tile label.heading {
+    font-weight: bold;
+}
 .simple-taskbar-thumbnail label {
     font-weight: normal;
 }
@@ -31,6 +40,16 @@ const STYLESHEET = `
 .simple-taskbar-preview-light separator,
 .simple-taskbar-preview-dark separator {
     background-color: alpha(currentColor, 0.45);
+}
+row.expander row.expander:not(:checked) image.expander-row-arrow {
+    color: inherit;
+    opacity: 0.65;
+}
+row.expander row.expander:not(:checked) image.expander-row-arrow:dir(ltr) {
+    -gtk-icon-transform: rotate(0.5turn);
+}
+row.expander row.expander:not(:checked) image.expander-row-arrow:dir(rtl) {
+    -gtk-icon-transform: rotate(-0.5turn);
 }
 `;
 

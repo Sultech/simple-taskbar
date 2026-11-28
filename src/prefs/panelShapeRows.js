@@ -9,7 +9,7 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 import {BAR_PREVIEW_BACKDROP} from './barAppearancePreview.js';
 import {bindPanelLabels, watchPanelLabels} from './panelLabels.js';
 import {roundedRectangle, setColor} from './choiceCards.js';
-import {createSwitchRow} from './preferencesWidgets.js';
+import {alignSwitchColumn, createSwitchRow} from './preferencesWidgets.js';
 import {addSliderRow} from './sliderRow.js';
 import {panelApplicationsEnabled} from '../shared/panelApplicationVisibility.js';
 
@@ -20,7 +20,7 @@ const FIT_LENGTH = 0.44;
 const PREVIEW_REVEAL_DISTANCE = 10;
 const WINDOW = [0.21, 0.21, 0.21];
 const OTHER_BAR = [0.3, 0.3, 0.3];
-const ICONS = [[0.21, 0.52, 0.89], [0.9, 0.38, 0], [0.2, 0.82, 0.48], [0.6, 0.6, 0.59]];
+export const PREVIEW_ICON_COLORS = [[0.21, 0.52, 0.89], [0.9, 0.38, 0], [0.2, 0.82, 0.48], [0.6, 0.6, 0.59]];
 
 function shapeKeys(dock) {
     if (dock) {
@@ -54,6 +54,13 @@ export function addIcon(row, iconName) {
     return row;
 }
 
+export function addCardSwitch(card, settings, {key, title, tooltip, iconName}) {
+    const row = createSwitchRow(settings, {key, title});
+    row.tooltip_text = tooltip;
+    card.add(addIcon(row, iconName));
+    return row;
+}
+
 export function addCardGroup(page, params = {}) {
     const group = page.addGroup(params);
     const list = new Gtk.ListBox({
@@ -61,7 +68,7 @@ export function addCardGroup(page, params = {}) {
         css_classes: ['boxed-list-separate'],
     });
     group.add(list);
-    return {group, add: row => list.append(row), remove: row => list.remove(row)};
+    return {group, ...alignSwitchColumn(row => list.append(row), row => list.remove(row))};
 }
 
 function addToggleButtons(row, choices, onSelected) {
@@ -133,10 +140,10 @@ function drawBarIcons(cr, bar, alignment) {
     const thickness = bar.horizontal ? bar.height : bar.width;
     const icon = thickness * 0.58;
     const spacing = icon * 0.5;
-    const total = ICONS.length * icon + (ICONS.length - 1) * spacing;
+    const total = PREVIEW_ICON_COLORS.length * icon + (PREVIEW_ICON_COLORS.length - 1) * spacing;
     const length = bar.horizontal ? bar.width : bar.height;
     let offset = alignment === 'center' ? (length - total) / 2 : spacing * 2;
-    for (const iconColor of ICONS) {
+    for (const iconColor of PREVIEW_ICON_COLORS) {
         const x = bar.horizontal ? bar.x + offset : bar.x + (thickness - icon) / 2;
         const y = bar.horizontal ? bar.y + (thickness - icon) / 2 : bar.y + offset;
         roundedRectangle(cr, x, y, icon, icon, icon * 0.25);
@@ -163,7 +170,7 @@ export function addBarPreview(page, settings, connectSettings, {dock, previewThe
     const keys = shapeKeys(dock);
     const panelKeys = shapeKeys(false);
     const dockKeys = shapeKeys(true);
-    const group = page.addGroup(visibility ? {title: _('Preview')} : {});
+    const group = page.addGroup({});
     const area = new Gtk.DrawingArea({
         content_height: PREVIEW_HEIGHT,
         hexpand: true,

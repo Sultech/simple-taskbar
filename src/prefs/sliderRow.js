@@ -323,6 +323,8 @@ export function addSliderRow(group, settings, {
     unit = 'px',
     format = null,
     addRow = row => group.add(row),
+    getBounds = null,
+    boundsChangedKeys = [],
 }, connectSettings) {
     const row = createSliderRow({title, subtitle, lower, upper, step, unit, format}, connectSettings);
     let syncing = false;
@@ -341,6 +343,16 @@ export function addSliderRow(group, settings, {
         row.set_value(value);
         syncing = false;
     });
+    for (const changedKey of boundsChangedKeys) {
+        connectSettings(settings, `changed::${changedKey}`, () => {
+            const [minimum, maximum] = getBounds();
+            syncing = true;
+            row.get_adjustment().set_lower(minimum);
+            row.get_adjustment().set_upper(maximum);
+            row.set_value(settings.get_int(key));
+            syncing = false;
+        });
+    }
     addRow(row);
     return row;
 }

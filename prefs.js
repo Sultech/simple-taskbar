@@ -38,6 +38,7 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         window.set_search_enabled(false);
         window._preferencesLayout = new PreferencesLayout(window);
         window._settingsSearch = new SettingsSearchController(window);
+        window._barPageTabs = [];
         window._preferencesLayout.addHeaderButton(window._settingsSearch.createButton());
         const createSettings = () => createRoutedSettings(this.getSettings(),
             this.getSettings(`${this.metadata['settings-schema']}.legacy`));
@@ -47,6 +48,7 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         window.connect('close-request', () => {
             window._settingsSearch.destroy();
             window._settingsSearch = null;
+            window._barPageTabs = null;
             window._preferencesLayout.destroy();
             window._preferencesLayout = null;
             settingsSignalTracker.destroy();
@@ -121,8 +123,6 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
             iconSpacingRow: icons.iconSpacingRow,
             iconEdgePaddingRow: icons.iconEdgePaddingRow,
             appAlignmentRow: icons.appAlignmentRow,
-            combineAppButtonsRow: icons.combineAppButtonsRow,
-            syncLabelSensitivity: icons.syncLabelSensitivity,
         });
         blurMyShell.setPanelSyncs(
             () => {
@@ -175,6 +175,7 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
             page: items.panel,
             panelPositions,
             followAppAlignmentSwitch: startMenu.followAppAlignmentSwitch,
+            previewTheme: previewThemes.panel,
         });
         addDockItemsPage({
             page: items.dock,
@@ -203,8 +204,11 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
             const target = settings.get_string('target-prefs-page');
             if (target === 'start-menu')
                 layout.showPage(startMenuPage);
-            else if (target === 'taskbar' || target === 'dock')
+            if (target === 'taskbar' || target === 'dock') {
+                for (const selectTab of window._barPageTabs)
+                    selectTab(target === 'dock');
                 size.show(target === 'dock');
+            }
 
             if (target)
                 settings.set_string('target-prefs-page', '');

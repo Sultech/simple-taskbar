@@ -3,103 +3,70 @@
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {bindPanelLabels, panelLabel, watchPanelLabels} from './panelLabels.js';
-import {createSwitchRow, addToggleChoiceRow} from './preferencesWidgets.js';
+import {addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addToggleChoiceRow} from './preferencesWidgets.js';
 
-export function addStartMenuAppearanceGroup({settings, connectSettings, menuAppearanceSubpage,
-    menuEnabled, onMenuChanged, blurMyShellPanelBlurEnabled, blurMyShellPopupBlurEnabled}) {
-    const followPanelThemeSwitch = createSwitchRow(settings, {
+export function addStartMenuAppearanceRows({settings, connectSettings, card,
+    blurMyShellPanelBlurEnabled, blurMyShellPopupBlurEnabled}) {
+    const followPanelThemeSwitch = addCardSwitch(card, settings, {
         key: 'start-menu-follow-panel-theme',
         title: _('Follow Taskbar/Dock Theme'),
-        subtitle: _('Use the taskbar or Dock’s effective light or dark appearance'),
+        tooltip: '',
+        iconName: 'preferences-color-symbolic',
     });
-    const startMenuAppearanceGroup = menuAppearanceSubpage.addGroup({
-        title: _('Start Menu Appearance'),
-        description: _('Configure the Start Menu theme and transparency'),
-    });
-
-    startMenuAppearanceGroup.add(followPanelThemeSwitch);
     bindPanelLabels(settings, connectSettings, [
         [followPanelThemeSwitch, 'title', [_('Follow Taskbar/Dock Theme'), _('Follow Panel/Dock Theme')]],
-        [followPanelThemeSwitch, 'subtitle', [
+        [followPanelThemeSwitch, 'tooltip_text', [
             _('Use the taskbar or Dock’s effective light or dark appearance'),
             _('Use the panel or Dock’s effective light or dark appearance'),
         ]],
     ]);
 
-    const startMenuThemeRow = addToggleChoiceRow(
-        startMenuAppearanceGroup,
-        settings,
-        {
-            key: 'start-menu-theme',
-            title: _('Start Menu Theme'),
-            subtitle: _('Use a custom appearance or follow the GNOME Shell theme'),
-            choices: [
-                {value: 'dark', label: _('Dark')},
-                {value: 'light', label: _('Light')},
-                {value: 'shell', label: _('GNOME Shell')},
-            ],
-        },
-        connectSettings
-    );
-    const updateStartMenuThemeRows = () => {
-        followPanelThemeSwitch.sensitive = menuEnabled();
-        startMenuThemeRow.sensitive = menuEnabled() &&
-            !followPanelThemeSwitch.active;
+    const startMenuThemeRow = addToggleChoiceRow(card, settings, {
+        key: 'start-menu-theme',
+        title: _('Start Menu Theme'),
+        choices: [
+            {value: 'dark', label: _('Dark')},
+            {value: 'light', label: _('Light')},
+            {value: 'shell', label: _('GNOME Shell')},
+        ],
+    }, connectSettings);
+    startMenuThemeRow.tooltip_text = _('Use a custom appearance or follow the GNOME Shell theme');
+    addIcon(startMenuThemeRow, 'weather-clear-night-symbolic');
+    const updateStartMenuThemeRow = () => {
+        startMenuThemeRow.visible = !followPanelThemeSwitch.active;
     };
-    onMenuChanged(updateStartMenuThemeRows);
-    followPanelThemeSwitch.connect(
-        'notify::active',
-        updateStartMenuThemeRows
-    );
-    updateStartMenuThemeRows();
+    followPanelThemeSwitch.connect('notify::active', updateStartMenuThemeRow);
+    updateStartMenuThemeRow();
 
-    const followPanelTransparencySubtitle = [
+    const followPanelTransparencyTooltip = [
         _('Use the taskbar’s configured transparency level'),
         _('Use the panel’s configured transparency level'),
     ];
-    const panelBlurStartMenuTransparencySubtitle = _(
-        'Disable Blur My Shell panel blur to use this option'
-    );
-    const popupBlurStartMenuTransparencySubtitle = _(
-        'Disable Blur My Shell popup blur to use this option'
-    );
-    const panelAndPopupBlurStartMenuTransparencySubtitle = _(
-        'Disable Blur My Shell panel and popup blur to use this option'
-    );
-    const followPanelTransparencySwitch = createSwitchRow(settings, {
+    const followPanelTransparencySwitch = addCardSwitch(card, settings, {
         key: 'start-menu-follow-panel-transparency',
         title: _('Follow Taskbar Transparency'),
-        subtitle: panelLabel(settings, followPanelTransparencySubtitle),
+        tooltip: panelLabel(settings, followPanelTransparencyTooltip),
+        iconName: 'simple-taskbar-transparency-symbolic',
     });
-    startMenuAppearanceGroup.add(followPanelTransparencySwitch);
     bindPanelLabels(settings, connectSettings, [
         [followPanelTransparencySwitch, 'title', [_('Follow Taskbar Transparency'), _('Follow Panel Transparency')]],
     ]);
     const updateStartMenuTransparencyRow = () => {
         const panelBlur = blurMyShellPanelBlurEnabled();
         const popupBlur = blurMyShellPopupBlurEnabled();
-        const blocked = panelBlur || popupBlur;
-        const windowsXpThemeEnabled = settings.get_boolean(
-            'windows-xp-theme-enabled'
-        );
-        followPanelTransparencySwitch.sensitive =
-            menuEnabled() && !blocked &&
-            !windowsXpThemeEnabled;
-        if (!blocked) {
-            followPanelTransparencySwitch.subtitle =
-                panelLabel(settings, followPanelTransparencySubtitle);
-        } else if (panelBlur && popupBlur) {
-            followPanelTransparencySwitch.subtitle =
-                panelAndPopupBlurStartMenuTransparencySubtitle;
-        } else if (panelBlur) {
-            followPanelTransparencySwitch.subtitle =
-                panelBlurStartMenuTransparencySubtitle;
-        } else {
-            followPanelTransparencySwitch.subtitle =
-                popupBlurStartMenuTransparencySubtitle;
-        }
+        followPanelTransparencySwitch.sensitive = !panelBlur && !popupBlur &&
+            !settings.get_boolean('windows-xp-theme-enabled');
+        followPanelTransparencySwitch.tooltip_text = panelLabel(settings, followPanelTransparencyTooltip);
+        if (panelBlur && popupBlur)
+            followPanelTransparencySwitch.subtitle = _('Disable Blur My Shell panel and popup blur to use this option');
+        else if (panelBlur)
+            followPanelTransparencySwitch.subtitle = _('Disable Blur My Shell panel blur to use this option');
+        else if (popupBlur)
+            followPanelTransparencySwitch.subtitle = _('Disable Blur My Shell popup blur to use this option');
+        else
+            followPanelTransparencySwitch.subtitle = '';
     };
-    onMenuChanged(updateStartMenuTransparencyRow);
     watchPanelLabels(settings, connectSettings, updateStartMenuTransparencyRow);
 
     return updateStartMenuTransparencyRow;

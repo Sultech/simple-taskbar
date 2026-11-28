@@ -13,8 +13,9 @@ import {
 } from '../shared/panelSizing.js';
 import {createSliderRow} from './sliderRow.js';
 
-function createSizingRow(settings, connectSettings, {key, title, subtitle, minimum, maximum}) {
-    const row = createSliderRow({title, subtitle, lower: minimum, upper: maximum(), unit: 'px'}, connectSettings);
+function createSizingRow(settings, connectSettings, {key, title, tooltip, minimum, maximum}) {
+    const row = createSliderRow({title, subtitle: '', lower: minimum, upper: maximum(), unit: 'px'}, connectSettings);
+    row.tooltip_text = tooltip;
     let syncing = false;
     const sync = () => {
         syncing = true;
@@ -37,14 +38,14 @@ export function createDefaultPanelIconSizingRows(settings, connectSettings) {
     const iconSizeRow = createSizingRow(settings, connectSettings, {
         key: 'icon-size',
         title: _('Icon Size'),
-        subtitle: _('Icon size is limited by the current panel thickness'),
+        tooltip: _('Icon size is limited by the current panel thickness'),
         minimum: MIN_ICON_SIZE,
         maximum: () => Math.min(MAX_ICON_SIZE, defaultPanelWindowMaxIconSize(settings)),
     });
     const iconEdgePaddingRow = createSizingRow(settings, connectSettings, {
         key: 'icon-edge-padding',
         title: _('Icon Edge Padding'),
-        subtitle: _('Space between window icons and the panel edges'),
+        tooltip: _('Space between window icons and the panel edges'),
         minimum: MIN_ICON_EDGE_PADDING,
         maximum: () => Math.min(MAX_ICON_EDGE_PADDING, defaultPanelWindowMaxEdgePadding(settings)),
     });

@@ -64,13 +64,15 @@ function addBarSettingsPage({
         });
     }
 
+    let dockWasAvailable = false;
     const syncMode = () => {
         const panelVisible = panelAvailable();
         const dockVisible = dockAvailable();
         if (!dockVisible)
             panelButton.active = true;
-        else if (!panelVisible)
+        else if (!panelVisible || !dockWasAvailable)
             dockButton.active = true;
+        dockWasAvailable = dockVisible;
         clamp.visible = panelVisible && dockVisible;
         const available = panelVisible || dockVisible;
         if (parentSection)
@@ -89,9 +91,13 @@ function addBarSettingsPage({
         connectSettings(settings, 'changed::windows-xp-theme-enabled', syncAvailability);
         syncAvailability();
     }
-    const show = forDock => {
+    const selectTab = forDock => {
         const button = dockAvailable() && (forDock || !panelAvailable()) ? dockButton : panelButton;
         button.active = true;
+    };
+    window._barPageTabs.push(selectTab);
+    const show = forDock => {
+        selectTab(forDock);
         layout.showPage(page);
     };
     return {panel, dock, show};

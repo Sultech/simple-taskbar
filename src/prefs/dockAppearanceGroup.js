@@ -5,9 +5,9 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 
 import {createSwitchRow} from './preferencesWidgets.js';
 import {
+    addBackgroundRows,
     addBordersGroup,
-    addCustomColorRows,
-    addThemeRows,
+    addThemeCards,
     addTransparencyRows,
 } from './panelPreferenceRows.js';
 import {
@@ -127,19 +127,15 @@ export function addDockAppearanceGroup({
     };
     const dockBlurMode = () => settings.get_string('blur-my-shell-dock-mode');
     addBarPreview(appearancePage, settings, connectSettings, {dock: true, previewTheme});
-    const theme = addCardGroup(appearancePage, {title: _('Theme')});
-    const colors = addCardGroup(appearancePage, {title: _('Color and Gradient')});
-
-    const {followSwitch: followSystemThemeSwitch, themeRow: dockThemeRow} = addThemeRows(
-        theme, settings, connectSettings, {
-            keyPrefix: 'dock-',
-            followTooltip: _('Match the active GNOME Shell theme'),
-            themeTitle: _('Dock Theme'),
-            onFollowChanged: () => {
-                syncThemeControls();
-                syncCustomColorControls();
-            },
-        });
+    const themeGroup = addThemeCards(appearancePage, settings, connectSettings, {
+        keyPrefix: 'dock-',
+        tooltip: _('System matches the active GNOME Shell theme'),
+    });
+    const colors = addCardGroup(appearancePage, {title: _('Background')});
+    const customColor = addBackgroundRows(colors, settings, connectSettings, {
+        keyPrefix: 'dock-',
+        textColorTooltip: _('White text uses the dark Dock theme; black text uses the light Dock theme'),
+    });
 
     const transparencyCard = addCardGroup(appearancePage, {title: _('Transparency and Blur')});
 
@@ -150,25 +146,7 @@ export function addDockAppearanceGroup({
     const transparency = addTransparencyRows(transparencyCard, settings, connectSettings, {
         keyPrefix: 'dock-',
         switchTooltip: _('Make the Dock background transparent'),
-        optionsTitle: _('Dock Dynamic Transparency Options'),
         addAfterSwitch: () => transparencyCard.add(addIcon(dockPanelBlurSwitch, 'weather-fog-symbolic')),
-        onChanged: () => syncTransparencyControls(),
-    });
-
-    const customColor = addCustomColorRows(colors, settings, connectSettings, {
-        keyPrefix: 'dock-',
-        switchTitle: _('Custom Dock Color'),
-        colorTitle: _('Dock Color'),
-        gradientTitle: _('Use Dock Gradient'),
-        gradientTooltip: _('Blend the Dock color with a second color'),
-        gradientColorTitle: _('Dock Gradient Color'),
-        gradientDirectionTitle: _('Dock Gradient Direction'),
-        textColorTitle: _('Dock Text Color'),
-        textColorSubtitle: _('White text uses the dark Dock theme; black text uses the light Dock theme'),
-        onChanged: () => {
-            syncThemeControls();
-            syncCustomColorControls();
-        },
     });
 
     const bordersGroup = addBordersGroup(appearancePage, settings, connectSettings, {
@@ -176,11 +154,6 @@ export function addDockAppearanceGroup({
         tooltip: _('Display a thin border along the Dock’s workspace-facing edge'),
     });
 
-    const syncThemeControls = () => {
-        const available = dockAvailable();
-        followSystemThemeSwitch.sensitive = available;
-        dockThemeRow.sensitive = !followSystemThemeSwitch.active;
-    };
     const syncTransparencyControls = () => {
         const blocked = dockBlurActive();
         const available = dockAvailable();
@@ -196,7 +169,7 @@ export function addDockAppearanceGroup({
         dockBlurActive(),
         dockBlurSubtitles[dockBlurMode()].blocked
     );
-    const groups = [...barLayout.groups, maximizedGroup, theme.group, colors.group, transparencyCard.group, bordersGroup];
+    const groups = [...barLayout.groups, maximizedGroup, themeGroup, colors.group, transparencyCard.group, bordersGroup];
     const syncAvailability = () => {
         const available = dockAvailable();
         for (const availableGroup of groups)
@@ -205,7 +178,6 @@ export function addDockAppearanceGroup({
         dockPanelHeightFollowSwitch.visible = fullWidthDock;
         dockPanelHeightRow.visible = fullWidthDock;
         dockPanelHeightRow.sensitive = !dockPanelHeightFollowsIcons();
-        syncThemeControls();
         syncTransparencyControls();
         syncCustomColorControls();
     };
@@ -218,11 +190,6 @@ export function addDockAppearanceGroup({
     ]) {
         connectSettings(settings, `changed::${key}`, syncAvailability);
     }
-    connectSettings(
-        settings,
-        'changed::dock-panel-theme-follow-system',
-        syncThemeControls
-    );
     connectSettings(
         settings,
         'changed::dock-custom-panel-color-enabled',

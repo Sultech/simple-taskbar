@@ -270,6 +270,10 @@ export class StartButtonMenuController {
             this._settings.set_string('target-prefs-page', isDock ? 'dock' : 'taskbar');
             this._openPreferences();
         });
+        menu.connect('open-state-changed', (_menu, open) => {
+            if (open)
+                settingsItem.label.text = settingsLabel();
+        });
         menu.actor.hide();
         Main.uiGroup.add_child(menu.actor);
         this._menuManager.addMenu(menu);

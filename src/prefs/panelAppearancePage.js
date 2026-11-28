@@ -15,9 +15,9 @@ import {
 import {setPanelPosition} from '../shared/panelModeProfiles.js';
 import {dynamicTaskbarEnabled} from '../shared/panelModeSettings.js';
 import {
+    addBackgroundRows,
     addBordersGroup,
-    addCustomColorRows,
-    addThemeRows,
+    addThemeCards,
     addTransparencyRows,
 } from './panelPreferenceRows.js';
 import {createPanelThicknessSizing} from './panelThicknessSizing.js';
@@ -39,8 +39,6 @@ export function addPanelAppearancePage({
     iconSpacingRow,
     iconEdgePaddingRow,
     appAlignmentRow,
-    combineAppButtonsRow,
-    syncLabelSensitivity,
 }) {
     const barLayout = addBarLayoutRows(sizePage, settings, connectSettings, {
         dock: false,
@@ -118,11 +116,10 @@ export function addPanelAppearancePage({
         panelHeightRow.sensitive = !enabled && !panelHeightFollowsIcons();
         for (const group of [...barLayout.groups, maximizedGroup])
             group.sensitive = !enabled;
-        appAlignmentRow.sensitive = !enabled && !dynamicTaskbarEnabled(settings) &&
+        appAlignmentRow.sensitive = !enabled;
+        appAlignmentRow.visible = !dynamicTaskbarEnabled(settings) &&
             (!settings.get_boolean('dock-mode') ||
                 settings.get_boolean('dock-panel-mode'));
-        combineAppButtonsRow.sensitive = true;
-        syncLabelSensitivity();
     };
     for (const key of [
         'windows-xp-theme-enabled',
@@ -143,70 +140,50 @@ export function addPanelAppearancePage({
         'app-alignment',
         'start-button-position',
         'use-pinned-apps-as-launchers',
-        'combine-app-buttons-mode',
-        'hide-app-labels',
     ])
         connectSettings(settings, `changed::${key}`, syncWindowsXpTheme);
     syncWindowsXpTheme();
 
     addBarPreview(appearancePage, settings, connectSettings, {dock: false, previewTheme});
-    const theme = addCardGroup(appearancePage, {title: _('Theme')});
-    const colors = addCardGroup(appearancePage, {title: _('Color and Gradient')});
-
     const blockedText = _('Disable Blur My Shell panel blur to use this option');
     const windowsXpEnabled = () => settings.get_boolean('windows-xp-theme-enabled');
-    const {followSwitch: followSystemThemeSwitch, themeRow: panelThemeRow} = addThemeRows(
-        theme, settings, connectSettings, {
-            keyPrefix: '',
-            followTooltip: _('Match the active GNOME Shell theme, independently of application colours'),
-            themeTitle: [_('Taskbar Theme'), _('Panel Theme')],
-            onFollowChanged: () => syncPanelThemeControls(),
-        });
+    const themeGroup = addThemeCards(appearancePage, settings, connectSettings, {
+        keyPrefix: '',
+        tooltip: _('System matches the active GNOME Shell theme, independently of application colours'),
+    });
+    const colors = addCardGroup(appearancePage, {title: _('Background')});
+    const customColor = addBackgroundRows(colors, settings, connectSettings, {
+        keyPrefix: '',
+        textColorTooltip: [
+            _('White text uses the dark taskbar theme; black text uses the light taskbar theme'),
+            _('White text uses the dark panel theme; black text uses the light panel theme'),
+        ],
+    });
+    const updateCustomPanelColorControls = () =>
+        customColor.sync(!windowsXpEnabled(), blurMyShellPanelBlurEnabled(), blockedText);
 
     const transparencyCard = addCardGroup(appearancePage, {title: _('Transparency')});
     const transparency = addTransparencyRows(transparencyCard, settings, connectSettings, {
         keyPrefix: '',
         switchTooltip: [_('Make the taskbar background transparent'), _('Make the panel background transparent')],
-        optionsTitle: _('Dynamic Transparency Options'),
-        onChanged: () => updatePanelTransparencyControls(),
     });
     const updatePanelTransparencyControls = () => {
         transparencyCard.group.sensitive = !windowsXpEnabled();
         transparency.sync(!windowsXpEnabled(), blurMyShellPanelBlurEnabled(), blockedText);
     };
-    connectSettings(settings, 'changed::windows-xp-theme-enabled', updatePanelTransparencyControls);
-    updatePanelTransparencyControls();
 
-    const customColor = addCustomColorRows(colors, settings, connectSettings, {
-        keyPrefix: '',
-        switchTitle: [_('Custom Taskbar Color'), _('Custom Panel Color')],
-        colorTitle: [_('Taskbar Color'), _('Panel Color')],
-        gradientTitle: [_('Use Taskbar Gradient'), _('Use Panel Gradient')],
-        gradientTooltip: [_('Blend the taskbar color with a second color'), _('Blend the panel color with a second color')],
-        gradientColorTitle: [_('Taskbar Gradient Color'), _('Panel Gradient Color')],
-        gradientDirectionTitle: [_('Taskbar Gradient Direction'), _('Panel Gradient Direction')],
-        textColorTitle: [_('Taskbar Text Color'), _('Panel Text Color')],
-        textColorSubtitle: [
-            _('White text uses the dark taskbar theme; black text uses the light taskbar theme'),
-            _('White text uses the dark panel theme; black text uses the light panel theme'),
-        ],
-        onChanged: () => updateCustomPanelColorControls(),
-    });
-    const updateCustomPanelColorControls = () =>
-        customColor.sync(!windowsXpEnabled(), blurMyShellPanelBlurEnabled(), blockedText);
     const syncPanelThemeControls = () => {
-        theme.group.sensitive = !windowsXpEnabled();
+        themeGroup.sensitive = !windowsXpEnabled();
         colors.group.sensitive = !windowsXpEnabled();
-        followSystemThemeSwitch.sensitive = !windowsXpEnabled();
-        panelThemeRow.sensitive = !followSystemThemeSwitch.active;
     };
     connectSettings(settings, 'changed::windows-xp-theme-enabled', () => {
         syncPanelThemeControls();
         updateCustomPanelColorControls();
+        updatePanelTransparencyControls();
     });
-    connectSettings(settings, 'changed::panel-theme-follow-system', syncPanelThemeControls);
     syncPanelThemeControls();
     updateCustomPanelColorControls();
+    updatePanelTransparencyControls();
 
     const bordersGroup = addBordersGroup(appearancePage, settings, connectSettings, {
         keyPrefix: '',

@@ -1,0 +1,206 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 sultech
+
+import GLib from 'gi://GLib';
+
+import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
+import {APP_ICON_HOVER_ANIMATION, APP_ICON_HOVER_ANIMATION_SETTINGS} from '../shared/applicationAnimations.js';
+import {addFeaturePreview, drawPreviewPointer} from './featurePreview.js';
+import {bindPanelLabels} from './panelLabels.js';
+import {addIcon} from './panelShapeRows.js';
+import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon} from './previewIcons.js';
+import {createSliderRow} from './sliderRow.js';
+
+const TYPE_KEY = 'animate-appicon-hover-animation-type';
+const PREVIEW_APPS = Object.values(PREVIEW_APP_ICONS);
+const PREVIEW_ICON = 36;
+const PREVIEW_GAP = 10;
+const PREVIEW_BAR = 56;
+const DEMO_ICON = 2;
+const NEUTRAL_PROFILE = {duration: 0, rotation: 0, travel: 0, zoom: 1, convexity: 1, extent: 1};
+
+function animationProfile(settings, type) {
+    const profile = {...NEUTRAL_PROFILE};
+    for (const [name, key] of Object.entries(APP_ICON_HOVER_ANIMATION_SETTINGS)) {
+        const values = settings.get_value(key).deepUnpack();
+        const defaults = settings.get_default_value(key).deepUnpack();
+        if (type in values)
+            profile[name] = values[type];
+        else if (type in defaults)
+            profile[name] = defaults[type];
+    }
+    return profile;
+}
+
+function hoverLevels(type, profile, centers, cursor) {
+    const cell = PREVIEW_ICON + PREVIEW_GAP;
+    return centers.map(center => {
+        const distance = Math.abs(cursor - center);
+        if (type === APP_ICON_HOVER_ANIMATION.SIMPLE)
+            return distance <= cell / 2 ? 1 : 0;
+        if (type === APP_ICON_HOVER_ANIMATION.RIPPLE) {
+            const reach = profile.extent / 2 * cell;
+            return distance <= reach ? Math.pow((reach - distance) / reach, profile.convexity) : 0;
+        }
+        if (type === APP_ICON_HOVER_ANIMATION.MAGNIFY) {
+            const radius = PREVIEW_ICON * profile.extent / 2;
+            return distance < radius ? Math.pow((Math.cos(distance * Math.PI / radius) + 1) / 2, profile.convexity) : 0;
+        }
+        return 0;
+    });
+}
+
+export function addHoverAnimationPreview(page, settings, connectSettings, previewTheme) {
+    let lookupIcon;
+    const preview = addFeaturePreview(page, settings, connectSettings, {
+        label: _('Preview of the application icon hover animation'),
+        height: 150,
+        keys: [TYPE_KEY, ...Object.values(APP_ICON_HOVER_ANIMATION_SETTINGS)],
+        trackPointer: true,
+        setup: area => {
+            lookupIcon = createPreviewIconLookup(area, connectSettings);
+        },
+        draw: (cr, _screen, width, height, pointer) => {
+            const type = settings.get_string(TYPE_KEY);
+            const profile = animationProfile(settings, type);
+            const barLength = PREVIEW_APPS.length * (PREVIEW_ICON + PREVIEW_GAP) + PREVIEW_GAP;
+            const bar = {
+                x: (width - barLength) / 2, y: height - PREVIEW_BAR - 14, width: barLength, height: PREVIEW_BAR,
+                radius: 12, horizontal: true, position: 'bottom', floating: true, dynamic: false,
+            };
+            previewTheme.paint(cr, bar);
+            const centers = PREVIEW_APPS.map((_app, index) =>
+                bar.x + PREVIEW_GAP + index * (PREVIEW_ICON + PREVIEW_GAP) + PREVIEW_ICON / 2);
+            const cursor = pointer ? pointer.x : centers[DEMO_ICON];
+            const levels = hoverLevels(type, profile, centers, cursor);
+            const magnify = type === APP_ICON_HOVER_ANIMATION.MAGNIFY;
+            const growth = levels.map(level => magnify ? PREVIEW_ICON * (profile.zoom - 1) * level : 0);
+            const totalGrowth = growth.reduce((total, value) => total + value, 0);
+            let shift = -totalGrowth / 2;
+            const middle = (PREVIEW_APPS.length - 1) / 2;
+            const imageSize = Math.ceil(PREVIEW_ICON * Math.max(1, profile.zoom));
+            PREVIEW_APPS.forEach((app, index) => {
+                const level = levels[index];
+                shift += growth[index] / 2;
+                const size = PREVIEW_ICON * (1 + (profile.zoom - 1) * level);
+                const centerX = centers[index] + shift;
+                const bottom = bar.y + (PREVIEW_BAR + PREVIEW_ICON) / 2 - PREVIEW_ICON * profile.travel * level;
+                shift += growth[index] / 2;
+                cr.save();
+                cr.translate(centerX, bottom - size / 2);
+                cr.rotate((index - middle) / middle * profile.rotation * level * Math.PI / 180);
+                paintPreviewIcon(cr, lookupIcon(app, imageSize), {x: -size / 2, y: -size / 2, size});
+                cr.restore();
+            });
+            if (!pointer && type !== APP_ICON_HOVER_ANIMATION.NONE)
+                drawPreviewPointer(cr, cursor, bar.y + PREVIEW_BAR - 18);
+        },
+    });
+    previewTheme.watch(preview.redraw);
+    return preview;
+}
+
+function controlDefinitions() {
+    return [
+        {
+            key: APP_ICON_HOVER_ANIMATION_SETTINGS.duration,
+            unit: 'ms', factor: 1, lower: 0, upper: 300, step: 1, digits: 0, integer: true,
+            title: _('Duration'),
+            tooltip: _('Animation time in milliseconds'),
+            iconName: 'preferences-system-time-symbolic',
+        },
+        {
+            key: APP_ICON_HOVER_ANIMATION_SETTINGS.zoom,
+            unit: '%', factor: 100, lower: 10, upper: 250, step: 1, digits: 0, integer: false,
+            title: _('Zoom'),
+            tooltip: _('Maximum icon scale as a percentage'),
+            iconName: 'zoom-in-symbolic',
+        },
+        {
+            key: APP_ICON_HOVER_ANIMATION_SETTINGS.rotation,
+            unit: '°', factor: 1, lower: -30, upper: 30, step: 1, digits: 0, integer: true,
+            title: _('Rotation'),
+            tooltip: _('Rotation angle in degrees'),
+            iconName: 'object-rotate-right-symbolic',
+        },
+        {
+            key: APP_ICON_HOVER_ANIMATION_SETTINGS.travel,
+            unit: '%', factor: 100, lower: -100, upper: 100, step: 1, digits: 0, integer: false,
+            title: _('Travel'),
+            tooltip: [
+                _('Movement beyond the taskbar or Dock edge as a percentage of icon size'),
+                _('Movement beyond the panel or Dock edge as a percentage of icon size'),
+            ],
+            iconName: 'go-up-symbolic',
+        },
+        {
+            key: APP_ICON_HOVER_ANIMATION_SETTINGS.convexity,
+            unit: '', factor: 1, lower: 0, upper: 3, step: 0.1, digits: 1, integer: false,
+            title: _('Convexity'),
+            tooltip: _('Shape of the hover curve'),
+            iconName: 'media-playlist-repeat-symbolic',
+        },
+        {
+            key: APP_ICON_HOVER_ANIMATION_SETTINGS.extent,
+            unit: '', factor: 1, lower: 1, upper: 10, step: 1, digits: 0, integer: true,
+            title: _('Extent'),
+            tooltip: _('Number of icons affected by the pointer'),
+            iconName: 'view-more-horizontal-symbolic',
+        },
+    ];
+}
+
+export function addHoverAnimationRows(card, settings, connectSettings) {
+    const controls = [];
+    let syncing = false;
+    const animationType = () => settings.get_string(TYPE_KEY);
+    for (const definition of controlDefinitions()) {
+        const row = createSliderRow({
+            title: definition.title,
+            lower: definition.lower,
+            upper: definition.upper,
+            step: definition.step,
+            digits: definition.digits,
+            unit: definition.unit,
+        }, connectSettings);
+        bindPanelLabels(settings, connectSettings, [[row, 'tooltip_text', definition.tooltip]]);
+        card.add(addIcon(row, definition.iconName));
+        connectSettings(row.get_adjustment(), 'value-changed', () => {
+            if (syncing)
+                return;
+            const variant = settings.get_value(definition.key);
+            const values = variant.deepUnpack();
+            const rawValue = row.get_value() / definition.factor;
+            const value = definition.integer ? Math.round(rawValue) : rawValue;
+            if (values[animationType()] === value)
+                return;
+            values[animationType()] = value;
+            settings.set_value(definition.key, new GLib.Variant(variant.get_type_string(), values));
+        });
+        controls.push({definition, row});
+    }
+    let shown = false;
+    const sync = () => {
+        const type = animationType();
+        syncing = true;
+        for (const {definition, row} of controls) {
+            const values = settings.get_value(definition.key).deepUnpack();
+            const defaults = settings.get_default_value(definition.key).deepUnpack();
+            const supported = type in defaults;
+            row.visible = shown && supported;
+            if (!supported)
+                continue;
+            const value = type in values ? values[type] : defaults[type];
+            row.set_value(value * definition.factor);
+            row.set_mark(defaults[type] * definition.factor);
+        }
+        syncing = false;
+    };
+    for (const key of [TYPE_KEY, ...Object.values(APP_ICON_HOVER_ANIMATION_SETTINGS)])
+        connectSettings(settings, `changed::${key}`, sync);
+    return visible => {
+        shown = visible;
+        sync();
+    };
+}

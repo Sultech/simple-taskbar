@@ -13,9 +13,7 @@ import {addItemOrderGroups, connectItemMoveButtons, syncItemOrderRows} from './p
 import {positionIsVertical} from '../shared/panelPositionUtils.js';
 import {START_BUTTON_LOCATION_KEY, startButtonInPanel} from '../shared/panelModeSettings.js';
 import {createPanelOrderRow} from './preferencesWidgets.js';
-import {
-    createStartButtonOptionsButton,
-} from './startButtonDialog.js';
+import {addStartButtonOptionRows} from './panelItemOptionRows.js';
 
 export function addDockItemsPage({
     page,
@@ -23,10 +21,7 @@ export function addDockItemsPage({
     connectSettings,
     panelPositions,
 }) {
-    const groups = addItemOrderGroups(
-        page,
-        _('Move items only within their current Dock position.')
-    );
+    const groups = addItemOrderGroups(page);
 
     const startButtonVisibility = {
         get: () => settings.get_boolean('windows-start-menu-enabled') ||
@@ -54,20 +49,18 @@ export function addDockItemsPage({
         ],
     };
 
-    const startButtonOptionsButton =
-        createStartButtonOptionsButton(settings);
     const definitions = new Map([
         ['start-button', {
             key: 'start-button-position',
             title: _('Start Menu'),
-            subtitle: _('Opens the Start menu or the GNOME app grid'),
+            tooltip: _('Opens the Start menu or the GNOME app grid'),
             visibleState: startButtonVisibility,
-            optionsButton: startButtonOptionsButton,
+            addOptions: rows => addStartButtonOptionRows(rows, settings, connectSettings),
         }],
         ['applications', {
             key: 'app-alignment',
             title: _('Applications'),
-            subtitle: _('Dock applications'),
+            tooltip: _('Dock applications'),
             visibleState: applicationsVisibility,
         }],
     ]);
@@ -149,16 +142,12 @@ export function addDockItemsPage({
         for (const {group} of groups.values())
             group.sensitive = enabled;
         rows.get('start-button').row.sensitive = !startButtonInPanel(settings);
-        rows.get('start-button').positionDropDown.sensitive = enabled &&
+        rows.get('start-button').setPositionLocked(!(enabled &&
             settings.get_boolean('dock-panel-mode') &&
-            !settings.get_boolean('start-button-follow-app-alignment') &&
-            startButtonVisibility.get();
-        rows.get('applications').positionDropDown.sensitive = enabled &&
-            settings.get_boolean('dock-panel-mode') &&
-            applicationsVisibility.get();
-        rows.get('start-button').visibleButton.sensitive = enabled &&
-            !settings.get_boolean('windows-start-menu-enabled');
-        rows.get('applications').visibleButton.sensitive = enabled;
+            !settings.get_boolean('start-button-follow-app-alignment')));
+        rows.get('applications').setPositionLocked(!(enabled && settings.get_boolean('dock-panel-mode')));
+        rows.get('start-button').setHideable(enabled && !settings.get_boolean('windows-start-menu-enabled'));
+        rows.get('applications').setHideable(enabled);
     };
 
     const moveDockItem = (id, offset) => {

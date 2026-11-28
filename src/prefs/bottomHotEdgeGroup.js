@@ -4,62 +4,135 @@
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {disablePressureRevealForHotEdge} from '../shared/autoHideSettings.js';
+import {appGridSize, drawAppGrid} from './appGridGroup.js';
+import {roundedRectangle, setColor} from './choiceCards.js';
 import {
-    createSwitchRow,
-} from './preferencesWidgets.js';
+    PREVIEW_SELECTED,
+    PREVIEW_WINDOW,
+    addFeaturePreview,
+    drawPreviewPointer,
+    drawPreviewScreen,
+} from './featurePreview.js';
+import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 
-export function addBottomHotEdgeGroup(page, settings, connectSettings) {
-    const group = page.addGroup({
-        title: _('Bottom Hot Edge'),
-        description: _('These options apply to the mode that is currently active'),
-    });
-    const enabledSwitch = createSwitchRow(settings, {
-        key: 'hot-edge-overview-enabled',
-        title: _('Enable Bottom Hot Edge'),
-        subtitle: _(
-            'Push the pointer against the bottom screen edge to toggle Overview. Turns off pressure reveal.'
-        ),
-    });
-    group.add(enabledSwitch);
+const ARROW_SPACE = 40;
+const SEARCH_BAR = [0.24, 0.24, 0.26];
 
-    const pressureRow = addSliderRow(
-        group,
-        settings,
-        {
-            key: 'hot-edge-pressure-threshold',
-            unit: 'px',
-            title: _('Activation Pressure'),
-            subtitle: _(
-                'Pixels the pointer must travel past the bottom edge before Overview activates'
-            ),
-            lower: 0,
-            upper: 500,
-            step: 25,
+function drawOverview(cr, screen) {
+    const searchWidth = screen.width * 0.3;
+    roundedRectangle(cr, screen.x + (screen.width - searchWidth) / 2, screen.y + 16, searchWidth, 10, 5);
+    setColor(cr, SEARCH_BAR);
+    cr.fill();
+    const windowWidth = screen.width * 0.3;
+    const windowHeight = screen.height * 0.36;
+    const gap = screen.width * 0.05;
+    const top = screen.y + (screen.height - windowHeight) / 2 + 4;
+    for (const index of [0, 1]) {
+        roundedRectangle(cr, screen.x + screen.width / 2 - windowWidth - gap / 2 + index * (windowWidth + gap), top,
+            windowWidth, windowHeight, 4);
+        setColor(cr, PREVIEW_WINDOW);
+        cr.fill();
+    }
+}
+
+function drawRipple(cr, x, y) {
+    cr.setLineWidth(2);
+    for (const [radius, alpha] of [[8, 0.9], [15, 0.55], [22, 0.25]]) {
+        cr.arc(x, y, radius, Math.PI, 2 * Math.PI);
+        setColor(cr, PREVIEW_SELECTED, alpha);
+        cr.stroke();
+    }
+}
+
+function drawPressureArrow(cr, x, top, length) {
+    cr.setLineWidth(2);
+    cr.moveTo(x, top);
+    cr.lineTo(x, top + length);
+    setColor(cr, PREVIEW_SELECTED);
+    cr.stroke();
+    cr.moveTo(x - 5, top + length - 5);
+    cr.lineTo(x, top + length + 1);
+    cr.lineTo(x + 5, top + length - 5);
+    cr.stroke();
+}
+
+function addBottomHotEdgePreview(page, settings, connectSettings) {
+    addFeaturePreview(page, settings, connectSettings, {
+        label: _('Preview of the bottom hot edge'),
+        keys: [
+            'hot-edge-overview-enabled',
+            'hot-edge-pressure-threshold',
+            'hot-edge-animation-enabled',
+            'hot-edge-open-app-grid',
+            'app-grid-layout',
+            'app-grid-columns',
+            'app-grid-rows',
+        ],
+        bottomMargin: ARROW_SPACE,
+        draw: (cr, screen) => {
+            const edgeX = screen.x + screen.width / 2;
+            const edgeY = screen.y + screen.height;
+            if (!settings.get_boolean('hot-edge-overview-enabled')) {
+                drawPreviewScreen(cr, screen);
+                drawPreviewPointer(cr, edgeX, edgeY - 14);
+                return;
+            }
+            drawPreviewScreen(cr, screen, {windows: false, dim: 0.55});
+            if (settings.get_boolean('hot-edge-open-app-grid'))
+                drawAppGrid(cr, screen, appGridSize(settings));
+            else
+                drawOverview(cr, screen);
+            if (settings.get_boolean('hot-edge-animation-enabled'))
+                drawRipple(cr, edgeX, edgeY);
+            drawPreviewPointer(cr, edgeX, edgeY - 14);
+            const pressure = settings.get_int('hot-edge-pressure-threshold') / 500;
+            drawPressureArrow(cr, edgeX + 22, edgeY + 4, 4 + pressure * (ARROW_SPACE - 14));
         },
-        connectSettings
-    );
-
-    const animationSwitch = createSwitchRow(settings, {
-        key: 'hot-edge-animation-enabled',
-        title: _('Hot Edge Animation'),
-        subtitle: _('Show a ripple when the bottom hot edge activates'),
     });
-    group.add(animationSwitch);
+}
 
-    const appGridSwitch = createSwitchRow(settings, {
-        key: 'hot-edge-open-app-grid',
-        title: _('Open App Grid'),
-        subtitle: _('Open the app grid instead of the window overview'),
+export function addBottomHotEdgeGroup(page, settings, connectSettings) {
+    addBottomHotEdgePreview(page, settings, connectSettings);
+    const card = addCardGroup(page);
+    card.group.tooltip_text = _('These options apply to the mode that is currently active');
+    const enabledSwitch = addCardSwitch(card, settings, {
+        key: 'hot-edge-overview-enabled',
+        title: _('Push Bottom Edge for Overview'),
+        tooltip: _('Push the pointer against the bottom screen edge to toggle the Overview. Turns off pressure reveal.'),
+        iconName: 'go-bottom-symbolic',
     });
-    group.add(appGridSwitch);
-    const syncControls = () => {
-        animationSwitch.sensitive = enabledSwitch.active;
-        pressureRow.sensitive = enabledSwitch.active;
-        appGridSwitch.sensitive = enabledSwitch.active;
+    const pressureRow = addSliderRow(card, settings, {
+        key: 'hot-edge-pressure-threshold',
+        unit: 'px',
+        title: _('Activation Pressure'),
+        lower: 0,
+        upper: 500,
+        step: 25,
+    }, connectSettings);
+    pressureRow.tooltip_text = _('Pixels the pointer must travel past the bottom edge before the Overview opens');
+    addIcon(pressureRow, 'go-down-symbolic');
+    const dependentRows = [
+        pressureRow,
+        addCardSwitch(card, settings, {
+            key: 'hot-edge-animation-enabled',
+            title: _('Ripple Animation'),
+            tooltip: _('Show a ripple when the bottom hot edge activates'),
+            iconName: 'media-playback-start-symbolic',
+        }),
+        addCardSwitch(card, settings, {
+            key: 'hot-edge-open-app-grid',
+            title: _('Open App Grid'),
+            tooltip: _('Open the app grid instead of the window overview'),
+            iconName: 'view-app-grid-symbolic',
+        }),
+    ];
+    const syncRows = () => {
+        for (const row of dependentRows)
+            row.visible = enabledSwitch.active;
     };
-    enabledSwitch.connect('notify::active', syncControls);
-    syncControls();
+    enabledSwitch.connect('notify::active', syncRows);
+    syncRows();
 
     const disablePressureWithHotEdge = () => disablePressureRevealForHotEdge(settings);
     for (const key of ['hot-edge-overview-enabled', 'panel-position', 'dock-position'])

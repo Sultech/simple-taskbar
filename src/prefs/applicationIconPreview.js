@@ -2,101 +2,131 @@
 // Copyright (C) 2026 sultech
 
 import Gtk from 'gi://Gtk';
+import Gdk from 'gi://Gdk';
+import Cairo from 'cairo';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {CLASSIC_HIGHLIGHT_SETTINGS, TASKBAR_HIGHLIGHT_STYLE} from '../shared/classicHighlightSettings.js';
+import {CLASSIC_HIGHLIGHT_SETTINGS, HIGHLIGHT_LENGTH_SETTING_KEYS, HIGHLIGHT_SIZE_SETTING_KEYS, TASKBAR_HIGHLIGHT_SETTING_KEYS, TASKBAR_HIGHLIGHT_STYLE}
+    from '../shared/classicHighlightSettings.js';
+import {NOTIFICATION_BADGE_SETTING_KEYS, PROGRESS_BAR_SETTING_KEYS} from '../shared/iconOverlaySettings.js';
 import {panelApplicationAlignment} from '../shared/panelModeSettings.js';
 import {positionIsVertical} from '../shared/panelPositionUtils.js';
 import {
-    defaultPanelWindowMaxEdgePadding,
     defaultPanelWindowMaxIconSize,
     MAX_ICON_EDGE_PADDING,
     MAX_ICON_SIZE,
+    taskbarIconButtonWidth,
+    iconEdgeReserve,
+    taskbarGlassCrossRect,
+    taskbarHighlightLength,
+    taskbarVerticalItemExtent,
 } from '../shared/panelSizing.js';
+import {RUNNING_INDICATOR_RESERVE_SETTING_KEYS, runningIndicatorLeftReserve, runningIndicatorRightReserve,
+    runningIndicatorHorizontalOffset, runningIndicatorVerticalOffset} from '../shared/runningIndicatorSettings.js';
 import {roundedRectangle, setColor} from './choiceCards.js';
-import {BAR_PREVIEW_BACKDROP} from './barAppearancePreview.js';
+import {paintNotificationBadge, paintProgressBar} from './applicationIconOverlayPreview.js';
+import {BAR_PREVIEW_BACKDROP, previewBarThickness, previewSizingSettings, previewStripCornerRadius} from './barAppearancePreview.js';
+import {trackPreviewPointer} from './featurePreview.js';
 import {barPreviewShape} from './panelShapeRows.js';
+import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon, sampleIconColor} from './previewIcons.js';
 
-const ICON_COLORS = [[0.16, 0.47, 0.84], [0.86, 0.37, 0.13], [0.22, 0.64, 0.45]];
-const WHITE = [1, 1, 1];
-const DARK = [0.1, 0.11, 0.14];
+const SAMPLE_ICONS = [PREVIEW_APP_ICONS.editor, PREVIEW_APP_ICONS.files, PREVIEW_APP_ICONS.mail];
+const PROGRESS_ICON = 1;
+const BADGE_ICON = 2;
 const STRIP_INSET = 12;
 const VERTICAL_PREVIEW_HEIGHT = 180;
-const HORIZONTAL_SCALE_LIMIT = (VERTICAL_PREVIEW_HEIGHT - 2 * STRIP_INSET) / (MAX_ICON_SIZE + 2 * MAX_ICON_EDGE_PADDING);
-const PREVIEW_ICON_GAP = 4;
+const PREVIEW_SCALE_LIMIT = (VERTICAL_PREVIEW_HEIGHT - 2 * STRIP_INSET) / (MAX_ICON_SIZE + 2 * MAX_ICON_EDGE_PADDING);
+const PREVIEW_BUTTON_PADDING = 4;
 
-function previewIconMetrics(settings) {
+function previewIconMetrics(settings, dock) {
+    const sizing = previewSizingSettings(settings, dock);
     const iconLimit = settings.isDefaultPanelWindows ? defaultPanelWindowMaxIconSize(settings) : MAX_ICON_SIZE;
-    const paddingLimit = settings.isDefaultPanelWindows ? defaultPanelWindowMaxEdgePadding(settings) : MAX_ICON_EDGE_PADDING;
-    const icon = Math.min(settings.get_int('icon-size'), iconLimit);
-    const padding = Math.min(settings.get_int('icon-edge-padding'), paddingLimit);
-    return {icon, thickness: icon + 2 * padding};
+    const thickness = previewBarThickness(settings, dock);
+    const icon = Math.min(settings.get_int('icon-size'), iconLimit, thickness - iconEdgeReserve(sizing));
+    const position = settings.get_string('running-indicator-position');
+    const along = positionIsVertical(sizing.get_string('panel-position'))
+        ? taskbarVerticalItemExtent(sizing, icon, position)
+        : taskbarIconButtonWidth(icon) + runningIndicatorLeftReserve(sizing, position) + runningIndicatorRightReserve(sizing, position);
+    const [crossOffset, crossExtent] = taskbarGlassCrossRect(sizing, thickness, icon);
+    return {icon, thickness, along: Math.max(along, taskbarHighlightLength(sizing, icon)), crossOffset, crossExtent,
+        iconOffset: positionIsVertical(sizing.get_string('panel-position'))
+            ? runningIndicatorVerticalOffset(sizing, position) : runningIndicatorHorizontalOffset(sizing, position)};
 }
 
 function previewGeometry(settings, positionKey, width, height) {
-    const shape = barPreviewShape(settings, positionKey === 'dock-position');
+    const dock = positionKey === 'dock-position';
+    const shape = barPreviewShape(settings, dock);
     const vertical = !shape.horizontal;
     const span = vertical ? height : width;
-    const available = Math.max(0, span - 2 * STRIP_INSET);
+    const available = span - 2 * STRIP_INSET;
     const crossSpan = vertical ? width : height;
-    const metrics = previewIconMetrics(settings);
-    const scale = Math.min(vertical ? 1.25 : HORIZONTAL_SCALE_LIMIT,
-        available / (ICON_COLORS.length * (MAX_ICON_SIZE + 16) + 30),
-        Math.max(0, crossSpan - 2 * STRIP_INSET) / metrics.thickness);
+    const metrics = previewIconMetrics(settings, dock);
+    const spacing = Math.max(0, settings.get_int('icon-spacing'));
+    const runLength = SAMPLE_ICONS.length * metrics.along + (SAMPLE_ICONS.length - 1) * spacing;
+    const scale = Math.min(PREVIEW_SCALE_LIMIT, (available - 2 * STRIP_INSET) / runLength,
+        (crossSpan - 2 * STRIP_INSET) / metrics.thickness);
     const icon = metrics.icon * scale;
-    const spacing = (settings.get_int('icon-spacing') + PREVIEW_ICON_GAP) * scale;
-    const thickness = metrics.thickness * scale + STRIP_INSET;
-    const length = ICON_COLORS.length * icon + (ICON_COLORS.length - 1) * spacing;
-    const centered = positionKey === 'dock-position' && !settings.get_boolean('dock-panel-mode') ||
-        panelApplicationAlignment(settings) === 'center';
-    const start = centered ? (available - length) / 2 : 8;
-    const x = vertical ? (width - thickness) / 2 : STRIP_INSET;
-    const y = vertical ? STRIP_INSET : (height - thickness) / 2;
+    const thickness = metrics.thickness * scale;
+    const length = shape.dynamic ? Math.min(available, runLength * scale + 2 * STRIP_INSET) : available;
+    const centered = shape.dynamic || panelApplicationAlignment(settings) === 'center';
+    const start = centered ? (length - runLength * scale) / 2 : STRIP_INSET;
+    const x = vertical ? (width - thickness) / 2 : (width - length) / 2;
+    const y = vertical ? (height - length) / 2 : (height - thickness) / 2;
     const cross = (thickness - icon) / 2;
-    const icons = ICON_COLORS.map((color, index) => {
-        const along = start + index * (icon + spacing);
-        return {x: x + (vertical ? cross : along), y: y + (vertical ? along : cross), size: icon, color};
+    const icons = SAMPLE_ICONS.map((_sample, index) => {
+        const along = start + index * (metrics.along + spacing) * scale;
+        const iconAlong = along + (metrics.along - metrics.icon) * scale / 2 + metrics.iconOffset * scale;
+        const highlight = vertical
+            ? {x: x + metrics.crossOffset * scale, y: y + along, width: metrics.crossExtent * scale, height: metrics.along * scale}
+            : {x: x + along, y: y + metrics.crossOffset * scale, width: metrics.along * scale, height: metrics.crossExtent * scale};
+        return {x: x + (vertical ? cross : iconAlong), y: y + (vertical ? iconAlong : cross), size: icon, highlight};
     });
     return {
-        ...shape, x, y, width: vertical ? thickness : available, height: vertical ? available : thickness,
-        radius: Math.min(shape.cornerRadius * scale, thickness / 2),
+        ...shape, x, y, width: vertical ? thickness : length, height: vertical ? length : thickness, scale,
+        radius: Math.min(previewStripCornerRadius(shape, dock, scale), thickness / 2, length / 2),
         icons,
     };
 }
 
-function paintHighlight(cr, {x, y, size}, classic, light) {
-    const inset = Math.max(1, Math.min(4, size / 10));
-    const radius = classic ? 3 : size * 0.22 + inset;
-    roundedRectangle(cr, x - inset, y - inset, size + 2 * inset, size + 2 * inset, radius);
-    setColor(cr, light ? DARK : WHITE, classic ? 0.24 : 0.13);
+function paintHighlight(cr, box, settings, {classic, light, radius, vertical, focused, hovered, pressed, iconColor}) {
+    roundedRectangle(cr, box.x, box.y, box.width, box.height, Math.min(radius, box.width / 2, box.height / 2));
     if (classic) {
+        const key = focused ? CLASSIC_HIGHLIGHT_SETTINGS.focusColor
+            : pressed ? CLASSIC_HIGHLIGHT_SETTINGS.pressedColor : CLASSIC_HIGHLIGHT_SETTINGS.hoverColor;
+        const defaultColor = focused ? (light ? '#4a505c' : '#eeeeee')
+            : light ? `rgba(0,0,0,${pressed ? 0.17 : 0.09})` : `rgba(238,238,236,${pressed ? 0.18 : 0.1})`;
+        const value = focused && settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.focusDominant) && iconColor
+            ? iconColor : settings.get_user_value(key) ? settings.get_string(key) : defaultColor;
+        const color = new Gdk.RGBA();
+        color.parse(value);
+        const opacity = focused ? settings.get_int(CLASSIC_HIGHLIGHT_SETTINGS.focusOpacity) / 100 : 1;
+        setColor(cr, [color.red, color.green, color.blue], color.alpha * opacity);
         cr.fill();
-    } else {
-        cr.fillPreserve();
-        setColor(cr, light ? DARK : WHITE, 0.3);
-        cr.setLineWidth(1);
-        cr.stroke();
+        return;
     }
+    const [top, bottom, border] = focused
+        ? hovered ? [0.34, 0.18, 0.28] : [0.28, 0.12, 0.22]
+        : [0.16, 0.09, 0.12];
+    const gradient = vertical
+        ? new Cairo.LinearGradient(box.x, 0, box.x + box.width, 0)
+        : new Cairo.LinearGradient(0, box.y, 0, box.y + box.height);
+    gradient.addColorStopRGBA(0, 1, 1, 1, top);
+    gradient.addColorStopRGBA(1, 1, 1, 1, bottom);
+    cr.setSource(gradient);
+    cr.fillPreserve();
+    setColor(cr, [1, 1, 1], border);
+    cr.setLineWidth(1);
+    cr.stroke();
 }
 
-function paintIcon(cr, {x, y, size, color}, index) {
-    roundedRectangle(cr, x, y, size, size, size * 0.22);
-    setColor(cr, color);
-    cr.fill();
-    setColor(cr, WHITE, 0.92);
-    if (index === 0) {
-        roundedRectangle(cr, x + size * 0.23, y + size * 0.34, size * 0.54, size * 0.37, size * 0.08);
-        cr.rectangle(x + size * 0.28, y + size * 0.27, size * 0.21, size * 0.11);
-    } else if (index === 1) {
-        cr.moveTo(x + size * 0.38, y + size * 0.25);
-        cr.lineTo(x + size * 0.73, y + size * 0.5);
-        cr.lineTo(x + size * 0.38, y + size * 0.75);
-        cr.closePath();
-    } else {
-        cr.arc(x + size / 2, y + size / 2, size * 0.22, 0, 2 * Math.PI);
-    }
-    cr.fill();
+function hoveredIcon(icons, pointer, padding) {
+    if (!pointer)
+        return -1;
+
+    return icons.findIndex(({x, y, size}) =>
+        pointer.x >= x - padding && pointer.x <= x + size + padding &&
+        pointer.y >= y - padding && pointer.y <= y + size + padding);
 }
 
 export function addApplicationIconPreview(page, settings, connectSettings, positionKey, previewTheme) {
@@ -106,59 +136,103 @@ export function addApplicationIconPreview(page, settings, connectSettings, posit
         accessible_role: Gtk.AccessibleRole.IMG,
     });
     area.update_property([Gtk.AccessibleProperty.LABEL], [_('Preview of application icons')]);
-    let pointer = null;
-    const motion = new Gtk.EventControllerMotion();
+    group.add(area);
+    const lookupIcon = createPreviewIconLookup(area, connectSettings);
+    const iconColors = new WeakMap();
+    const iconColor = image => {
+        if (!iconColors.has(image))
+            iconColors.set(image, sampleIconColor(image));
+        return iconColors.get(image);
+    };
     const redraw = () => area.queue_draw();
-    motion.connect('motion', (_controller, x, y) => {
-        pointer = {x, y};
+    const currentPointer = trackPreviewPointer(area);
+    let pressed = false;
+    const click = new Gtk.GestureClick();
+    click.connect('pressed', () => {
+        pressed = true;
         redraw();
     });
-    motion.connect('leave', () => {
-        pointer = null;
+    const release = () => {
+        pressed = false;
         redraw();
-    });
-    area.add_controller(motion);
+    };
+    click.connect('released', release);
+    click.connect('cancel', release);
+    area.add_controller(click);
 
     area.set_draw_func((_area, cr, width, height) => {
+        const pointer = currentPointer();
         const preview = previewGeometry(settings, positionKey, width, height);
+        if (preview.scale <= 0) {
+            cr.$dispose();
+            return;
+        }
         const light = previewTheme.isLight();
         const classic = settings.get_string('taskbar-highlight-style') === TASKBAR_HIGHLIGHT_STYLE.CLASSIC;
+        const images = preview.icons.map((icon, index) => lookupIcon(SAMPLE_ICONS[index], icon.size));
+        cr.save();
         roundedRectangle(cr, preview.x, preview.y, preview.width, preview.height, preview.radius);
         setColor(cr, BAR_PREVIEW_BACKDROP);
         cr.fillPreserve();
         cr.clip();
         previewTheme.paint(cr, preview);
-        const highlight = pointer
-            ? preview.icons.findIndex(({x, y, size}) =>
-                pointer.x >= x && pointer.x <= x + size && pointer.y >= y && pointer.y <= y + size)
-            : 1;
-        const highlightEnabled = !classic || settings.get_boolean(
-            pointer ? CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled : CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled
-        );
-        if (highlight >= 0 && highlightEnabled)
-            paintHighlight(cr, preview.icons[highlight], classic, light);
+        const highlightStyle = {
+            classic,
+            light,
+            radius: settings.get_int(CLASSIC_HIGHLIGHT_SETTINGS.borderRadius) * preview.scale,
+            vertical: !preview.horizontal,
+        };
+        const hovered = hoveredIcon(preview.icons, pointer, PREVIEW_BUTTON_PADDING * preview.scale);
+        for (const [index, icon] of preview.icons.entries()) {
+            const focused = index === PROGRESS_ICON && settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled);
+            const hover = index === hovered && settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled);
+            if (classic) {
+                if (focused)
+                    paintHighlight(cr, icon.highlight, settings, {...highlightStyle, focused: true, iconColor: iconColor(images[index])});
+                if (hover)
+                    paintHighlight(cr, icon.highlight, settings, {...highlightStyle, focused: false, pressed});
+            } else if (focused || hover) {
+                paintHighlight(cr, icon.highlight, settings, {...highlightStyle, focused, hovered: hover});
+            }
+        }
+        cr.restore();
         for (const [index, icon] of preview.icons.entries())
-            paintIcon(cr, icon, index);
+            paintPreviewIcon(cr, images[index], icon);
+        if (settings.get_boolean('show-progress-bars')) {
+            paintProgressBar(cr, settings, preview.icons[PROGRESS_ICON], preview.scale, iconColor(images[PROGRESS_ICON]));
+        }
+        if (settings.get_boolean('show-notification-badges'))
+            paintNotificationBadge(cr, settings, preview.icons[BADGE_ICON], preview.scale);
         cr.$dispose();
     });
-    group.add(area);
     const syncPreview = () => {
         const vertical = positionIsVertical(settings.get_string(positionKey));
-        const {thickness} = previewIconMetrics(settings);
+        const {thickness} = previewIconMetrics(settings, positionKey === 'dock-position');
         area.content_height = vertical
             ? VERTICAL_PREVIEW_HEIGHT
-            : Math.max(64, Math.ceil(thickness * HORIZONTAL_SCALE_LIMIT) + 2 * STRIP_INSET);
+            : Math.max(64, Math.ceil(thickness * PREVIEW_SCALE_LIMIT) + 2 * STRIP_INSET);
         redraw();
     };
     for (const key of [
         positionKey, 'app-alignment', 'icon-size', 'icon-spacing', 'icon-edge-padding', 'panel-height',
         'dock-panel-mode', 'taskbar-dynamic', 'default-gnome-panel', 'dock-mode', 'windows-xp-theme-enabled',
-        'taskbar-highlight-style', CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled, CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled,
+        ...TASKBAR_HIGHLIGHT_SETTING_KEYS, ...HIGHLIGHT_SIZE_SETTING_KEYS,
+        ...(settings.isDefaultPanelWindows ? [] : HIGHLIGHT_LENGTH_SETTING_KEYS),
+        'running-indicator-position', ...RUNNING_INDICATOR_RESERVE_SETTING_KEYS,
+        'panel-height-follow-icon-size', 'dock-panel-height', 'dock-panel-height-follow-icon-size',
+        'taskbar-highlight-edge-gap', 'dock-highlight-edge-gap', 'combine-app-buttons-mode', 'hide-app-labels',
+        'default-panel-show-running-windows',
         ...(positionKey === 'dock-position'
             ? ['dock-floating', 'dock-panel-mode-floating', 'dock-corner-radius']
             : ['taskbar-floating', 'taskbar-dynamic-floating', 'taskbar-corner-radius']),
     ])
         connectSettings(settings, `changed::${key}`, syncPreview);
+    for (const key of [
+        'show-progress-bars', ...PROGRESS_BAR_SETTING_KEYS,
+        'show-notification-badges', ...NOTIFICATION_BADGE_SETTING_KEYS,
+        'custom-indicator-colors-enabled', 'match-icon-color', 'focused-indicator-color',
+    ])
+        connectSettings(settings, `changed::${key}`, redraw);
     previewTheme.watch(redraw);
     syncPreview();
     return group;

@@ -5,16 +5,8 @@ import Adw from 'gi://Adw';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {
-    createApplicationClickActionOptionsButton,
-    getApplicationClickActionChoices,
-} from './applicationClickActionDialog.js';
-import {
-    createApplicationHoverAnimationOptionsButton,
-} from './applicationHoverAnimationDialog.js';
-import {
-    createWindowPreviewOptionsButton,
-} from './windowPreviewDialog.js';
+import {addClickActionsCard, addPreviewOptionsRow} from './applicationActionRows.js';
+import {addHoverAnimationPreview, addHoverAnimationRows} from './hoverAnimationRows.js';
 import {
     APPLICATION_CLICK_ANIMATION,
     APP_ICON_HOVER_ANIMATION,
@@ -169,18 +161,25 @@ function addAppIconScrollCard(page, settings, connectSettings) {
     }, connectSettings);
     action.tooltip_text = _('Choose what happens when scrolling over an application icon');
     addIcon(action, 'input-mouse-symbolic');
+    const timing = new Adw.ExpanderRow({
+        title: _('Scroll Timing'),
+        tooltip_text: _('Choose how quickly scrolling over an app icon can repeat'),
+    });
+    card.add(addIcon(timing, 'preferences-system-time-symbolic'));
+    const rows = {add: row => timing.add_row(row)};
     const follow = createSwitchRow(settings, {
         key: 'scroll-icon-follow-panel-delay',
         title: _('Use Bar Scroll Delay'),
     });
     follow.tooltip_text = _('Use the same delay as scrolling over empty bar space');
-    card.add(addIcon(follow, 'insert-link-symbolic'));
-    const delay = addScrollDelayRow(card, settings, connectSettings, 'scroll-icon-delay');
+    rows.add(addIcon(follow, 'insert-link-symbolic'));
+    const delay = addScrollDelayRow(rows, settings, connectSettings, 'scroll-icon-delay');
     delay.tooltip_text = _('Minimum delay between app icon scrolls in milliseconds');
     const sync = () => {
-        const enabled = settings.get_string('scroll-icon-action') !== SCROLL_ACTION.DO_NOTHING;
-        follow.sensitive = enabled;
-        delay.sensitive = enabled && !follow.active;
+        timing.visible = settings.get_string('scroll-icon-action') !== SCROLL_ACTION.DO_NOTHING;
+        if (!timing.visible)
+            timing.expanded = false;
+        delay.visible = !follow.active;
     };
     follow.connect('notify::active', sync);
     connectSettings(settings, 'changed::scroll-icon-action', sync);
@@ -213,7 +212,7 @@ export function addEmptyBarScrollCard(page, settings, connectSettings, {dock}) {
     const sync = () => {
         const available = !dock || (settings.get_boolean('dock-mode') && !settings.get_boolean('windows-xp-theme-enabled'));
         card.group.sensitive = available;
-        delay.sensitive = settings.get_string(actionKey) !== PANEL_SCROLL_ACTION.DO_NOTHING;
+        delay.visible = settings.get_string(actionKey) !== PANEL_SCROLL_ACTION.DO_NOTHING;
     };
     connectSettings(settings, `changed::${actionKey}`, sync);
     if (dock) {
@@ -229,50 +228,14 @@ export function addApplicationInteractionGroup({
     groups,
     settings,
     connectSettings,
+    previewTheme,
 }) {
-    const clickGroup = page.addGroup({title: _('Clicking')});
-    clickGroup.tooltip_text = _('Choose what happens when an application icon is clicked');
-    const hoverGroup = page.addGroup({title: _('Hovering')});
-    hoverGroup.tooltip_text = _('Choose what happens when the pointer rests on an application icon');
-    const animationGroup = addCardGroup(animationsPage, {title: _('Application Animations')});
+    const clickGroup = addClickActionsCard(page, settings, connectSettings);
+    const hover = addCardGroup(page, {title: _('Hovering')});
     const scrollGroup = addAppIconScrollCard(page, settings, connectSettings);
-    groups.push(clickGroup, hoverGroup, scrollGroup, animationGroup.group);
-    const clickActionOptionsButton =
-        createApplicationClickActionOptionsButton(settings);
-    const previewOptionsButton = createWindowPreviewOptionsButton(settings);
-    const clickActionRow = addComboRow(
-        clickGroup,
-        settings,
-        {
-            key: 'application-click-action',
-            title: _('Click Action'),
-            choices: getApplicationClickActionChoices(),
-            addSuffix: row => {
-                if (!settings.isDefaultPanelWindows)
-                    row.add_suffix(clickActionOptionsButton);
-            },
-        },
-        connectSettings
-    );
-    clickActionRow.tooltip_text = _('Choose what happens when a running application is clicked');
-    const syncClickActionVisibility = () => {
-        clickActionRow.visible = !settings.isDefaultPanelWindows ||
-            settings.get_string('combine-app-buttons-mode') === 'when-full';
-    };
-    if (settings.isDefaultPanelWindows) {
-        clickActionRow.title = _('Grouped Application Click Action');
-        connectSettings(settings, 'changed::combine-app-buttons-mode', syncClickActionVisibility);
-    }
-    syncClickActionVisibility();
-    if (settings.isDefaultPanelWindows) {
-        const clickOptionsRow = new Adw.ActionRow({
-            title: _('Window Click Actions'),
-            tooltip_text: _('Configure modifier-click and middle-click actions'),
-            activatable_widget: clickActionOptionsButton,
-        });
-        clickOptionsRow.add_suffix(clickActionOptionsButton);
-        clickGroup.add(clickOptionsRow);
-    }
+    const animationPreview = addHoverAnimationPreview(animationsPage, settings, connectSettings, previewTheme);
+    const animationGroup = addCardGroup(animationsPage, {title: _('Application Animations')});
+    groups.push(clickGroup, hover.group, scrollGroup, animationPreview, animationGroup.group);
     const clickAnimationRow = addComboRow(
         animationGroup,
         settings,
@@ -286,11 +249,11 @@ export function addApplicationInteractionGroup({
     clickAnimationRow.tooltip_text = _('Choose the animation shown when an application is clicked');
     addIcon(clickAnimationRow, 'input-mouse-symbolic');
     const hoverActionRow = addComboRow(
-        hoverGroup,
+        hover,
         settings,
         {
             key: 'application-hover-action',
-            title: _('Application Hover Action'),
+            title: _('Hover Action'),
             choices: [
                 {
                     value: HOVER_ACTION.SHOW_PREVIEWS,
@@ -305,24 +268,12 @@ export function addApplicationInteractionGroup({
                     label: _('Do Nothing'),
                 },
             ],
-            addSuffix: row => row.add_suffix(previewOptionsButton),
         },
         connectSettings
     );
     hoverActionRow.tooltip_text = _('Choose what happens when hovering over an application icon');
-    const syncPreviewOptionsButtonSensitivity = () => {
-        previewOptionsButton.sensitive = settings.get_string(
-            'application-hover-action'
-        ) === HOVER_ACTION.SHOW_PREVIEWS;
-    };
-    connectSettings(
-        settings,
-        'changed::application-hover-action',
-        syncPreviewOptionsButtonSensitivity
-    );
-    syncPreviewOptionsButtonSensitivity();
-    const animationOptionsButton =
-        createApplicationHoverAnimationOptionsButton(settings);
+    addIcon(hoverActionRow, 'view-dual-symbolic');
+    addPreviewOptionsRow(hover, settings, connectSettings);
     const hoverAnimationChoices = [
         {
             value: APP_ICON_HOVER_ANIMATION.NONE,
@@ -355,12 +306,12 @@ export function addApplicationInteractionGroup({
                         APP_ICON_HOVER_ANIMATION.MAGNIFY
                 ),
             choicesChangedKeys: APP_ICON_MAGNIFY_SETTING_KEYS,
-            addSuffix: row => row.add_suffix(animationOptionsButton),
         },
         connectSettings
     );
     hoverAnimationTypeRow.tooltip_text = _('Choose the animation style for application icon hover');
     addIcon(hoverAnimationTypeRow, 'starred-symbolic');
+    const setAnimationRowsVisible = addHoverAnimationRows(animationGroup, settings, connectSettings);
     if (!settings.isDefaultPanelWindows) {
         const effectsGroup = addCardGroup(animationsPage, {title: _('Window Effects')});
         groups.push(effectsGroup.group);
@@ -392,10 +343,10 @@ export function addApplicationInteractionGroup({
         const type = settings.get_string(
             'animate-appicon-hover-animation-type'
         );
-        animationOptionsButton.sensitive = enabled &&
+        setAnimationRowsVisible(enabled &&
             type !== APP_ICON_HOVER_ANIMATION.NONE &&
             (type !== APP_ICON_HOVER_ANIMATION.MAGNIFY ||
-                appIconMagnifyAllowed(settings));
+                appIconMagnifyAllowed(settings)));
     };
     connectSettings(
         settings,

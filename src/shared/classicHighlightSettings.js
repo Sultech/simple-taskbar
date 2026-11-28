@@ -49,17 +49,11 @@ export function customClassicHighlightColorStyle(settings, key) {
     return `background-color: ${settings.get_string(key)};`;
 }
 
-export const CLASSIC_HIGHLIGHT_SETTING_KEYS = Object.freeze(
+const CLASSIC_HIGHLIGHT_SETTING_KEYS = Object.freeze(
     Object.values(CLASSIC_HIGHLIGHT_SETTINGS)
 );
 
 export const TASKBAR_HIGHLIGHT_SETTING_KEYS = Object.freeze([
     'taskbar-highlight-style',
-    ...CLASSIC_HIGHLIGHT_SETTING_KEYS,
-]);
-
-export const HIGHLIGHT_DIALOG_SETTING_KEYS = Object.freeze([
-    ...HIGHLIGHT_SIZE_SETTING_KEYS,
-    ...HIGHLIGHT_LENGTH_SETTING_KEYS,
     ...CLASSIC_HIGHLIGHT_SETTING_KEYS,
 ]);

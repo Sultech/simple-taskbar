@@ -7,8 +7,34 @@ import Gdk from 'gi://Gdk';
 import Cairo from 'cairo';
 
 import {roundedRectangle, setColor} from './choiceCards.js';
+import {dockPanelModeHeight, iconEdgeReserve, taskbarPanelHeight} from '../shared/panelSizing.js';
 
 export const BAR_PREVIEW_BACKDROP = [0.12, 0.1, 0.14];
+
+export function previewBarThickness(settings, dock, iconSize = settings.get_int('icon-size')) {
+    if (!dock)
+        return taskbarPanelHeight(settings, iconSize);
+    if (settings.get_boolean('dock-panel-mode'))
+        return dockPanelModeHeight(settings, iconSize);
+    const reserve = iconEdgeReserve(settings);
+    return iconSize + reserve + reserve % 2 + settings.get_int('dock-highlight-edge-gap') * 2;
+}
+
+export function previewSizingSettings(settings, dock) {
+    return {
+        isDock: dock,
+        isDefaultPanelWindows: settings.isDefaultPanelWindows,
+        get_boolean: key => key === 'default-gnome-panel' && dock ? false : settings.get_boolean(key),
+        get_string: key => settings.get_string(key === 'panel-position' && dock ? 'dock-position' : key),
+        get_int: key => settings.get_int(key === 'taskbar-highlight-edge-gap' && dock ? 'dock-highlight-edge-gap' : key),
+    };
+}
+
+export function previewStripCornerRadius(shape, dock, scale = 1) {
+    if (shape.floating || shape.dynamic)
+        return shape.cornerRadius * scale;
+    return dock ? 14 : 8;
+}
 
 const LIGHT_BACKGROUND = [224 / 255, 229 / 255, 238 / 255];
 const DARK_BACKGROUND = [24 / 255, 24 / 255, 27 / 255];

@@ -12,11 +12,6 @@ import {DOCK_FLOATING_KEYS, dockFloatingEnabled} from '../shared/panelModeSettin
 export function addDockBehaviorGroup({visibilityPage, behaviorPage, settings, connectSettings, previewTheme}) {
     const dockAvailable = () => settings.get_boolean('dock-mode') &&
         !settings.get_boolean('windows-xp-theme-enabled');
-    const autoHideSwitch = createSwitchRow(settings, {
-        key: 'dock-autohide-enabled',
-        title: _('Auto-hide Dock'),
-    });
-    autoHideSwitch.tooltip_text = _('Reveal the Dock when the pointer reaches its screen edge');
     addWindowDodgeGroup(
         visibilityPage,
         settings,
@@ -27,13 +22,11 @@ export function addDockBehaviorGroup({visibilityPage, behaviorPage, settings, co
             autohideKey: 'dock-autohide-enabled',
             autoHideKeys: DOCK_AUTO_HIDE_SETTINGS,
             positionKey: 'dock-position',
-            autohideSwitch: autoHideSwitch,
-            visibilityTitle: _('Dock Auto-hide and Window Dodge'),
             visibilityDescription: _(
                 'Choose when the Dock hides and how it is revealed'
             ),
-            dodgeSubtitle: _(
-                'Hide the Dock when a qualifying window overlaps it'
+            visibilityTooltip: _(
+                'Keep the Dock visible, hide it until the pointer reaches its edge, or hide it while a window overlaps it'
             ),
             modeSubtitle: _('Choose which windows make the Dock hide'),
             pointerRevealSubtitle: _(

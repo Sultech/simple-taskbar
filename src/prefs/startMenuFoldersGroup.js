@@ -1,36 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
-import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
-import {createSwitchRow} from './preferencesWidgets.js';
+import {COMMON_FOLDERS} from '../shared/commonFolders.js';
 import {commonFolderSwitchOptions} from './locationsGroup.js';
+import {createCheckRow} from './preferencesWidgets.js';
 
-export function addStartMenuFoldersGroup({settings, foldersSubpage, elevenEnabled, onElevenChanged}) {
-    const startMenuFoldersGroup = foldersSubpage.addGroup({
-        title: _('Folder Shortcuts'),
-        description: _('Choose which folders appear beside the Settings icon'),
-    });
-    const startMenuLocationsSwitch = createSwitchRow(settings, {
-        key: 'start-menu-show-locations',
-        title: _('Show Folder Shortcuts'),
-        subtitle: _('Show selected folders beside the Settings icon in the Start Menu'),
-    });
-    startMenuFoldersGroup.add(startMenuLocationsSwitch);
-    const startMenuFolderRows = [];
-    for (const option of commonFolderSwitchOptions('start-menu')) {
-        const row = createSwitchRow(settings, option);
-        startMenuFoldersGroup.add(row);
-        startMenuFolderRows.push(row);
-    }
-    const updateStartMenuLocationControls = () => {
-        startMenuFoldersGroup.sensitive = elevenEnabled();
-        for (const row of startMenuFolderRows)
-            row.sensitive = startMenuLocationsSwitch.active;
-    };
-    onElevenChanged(updateStartMenuLocationControls);
-    startMenuLocationsSwitch.connect(
-        'notify::active',
-        updateStartMenuLocationControls
-    );
-    updateStartMenuLocationControls();
+export function createStartMenuFolderRows(settings) {
+    return commonFolderSwitchOptions('start-menu').map(({subtitle, ...option}, index) => createCheckRow(settings, {
+        ...option,
+        tooltip: subtitle,
+        iconName: `${COMMON_FOLDERS[index].iconName}-symbolic`,
+        indented: true,
+    }));
 }

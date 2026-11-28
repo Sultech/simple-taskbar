@@ -5,18 +5,11 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 
 import {addCardGroup} from './panelShapeRows.js';
 
-export function addItemOrderGroups(page, description) {
+export function addItemOrderGroups(page) {
     return new Map([
-        ['left', addCardGroup(page, {
-            title: _('Left Items'),
-            description,
-        })],
-        ['center', addCardGroup(page, {
-            title: _('Center Items'),
-        })],
-        ['right', addCardGroup(page, {
-            title: _('Right Items'),
-        })],
+        ['left', addCardGroup(page, {title: _('Left Items')})],
+        ['center', addCardGroup(page, {title: _('Center Items')})],
+        ['right', addCardGroup(page, {title: _('Right Items')})],
     ]);
 }
 
@@ -60,5 +53,7 @@ export function syncItemOrderRows(settings, {
         controls.group = group;
         positionOrders.get(position).push(id);
     }
+    for (const [position, group] of groups)
+        group.group.visible = positionOrders.get(position).length > 0;
     return positionOrders;
 }

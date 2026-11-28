@@ -25,11 +25,6 @@ export function addTaskbarBehaviorGroup({
     isolateMonitorsSwitch,
     previewTheme,
 }) {
-    const panelAutoHideSwitch = createSwitchRow(settings, {
-        key: 'panel-autohide-enabled',
-        title: _('Auto-hide Taskbar'),
-    });
-    panelAutoHideSwitch.tooltip_text = _('Reveal the taskbar when the pointer reaches its screen edge');
     addWindowDodgeGroup(
         visibilityPage,
         settings,
@@ -40,10 +35,11 @@ export function addTaskbarBehaviorGroup({
             autohideKey: 'panel-autohide-enabled',
             autoHideKeys: AUTO_HIDE_SETTINGS,
             positionKey: 'panel-position',
-            autohideSwitch: panelAutoHideSwitch,
-            visibilityTitle: [_('Taskbar Auto-hide and Window Dodge'), _('Panel Auto-hide and Window Dodge')],
             visibilityDescription: [_('Choose when the taskbar hides and how it is revealed'), _('Choose when the panel hides and how it is revealed')],
-            dodgeSubtitle: [_('Hide the taskbar when a qualifying window overlaps it'), _('Hide the panel when a qualifying window overlaps it')],
+            visibilityTooltip: [
+                _('Keep the taskbar visible, hide it until the pointer reaches its edge, or hide it while a window overlaps it'),
+                _('Keep the panel visible, hide it until the pointer reaches its edge, or hide it while a window overlaps it'),
+            ],
             modeSubtitle: [_('Choose which windows make the taskbar hide'), _('Choose which windows make the panel hide')],
             pointerRevealSubtitle: [_('Let the pointer reveal the hidden taskbar at its screen edge'), _('Let the pointer reveal the hidden panel at its screen edge')],
             timingDescriptions: {
@@ -142,11 +138,6 @@ export function addTaskbarBehaviorGroup({
     multiMonitorPanelsSwitch.tooltip_text = _('Show Activities, applications, clock, and system menu on every monitor');
     monitors.add(addIcon(multiMonitorPanelsSwitch, 'video-joined-displays-symbolic'));
     bindPanelLabels(settings, connectSettings, [
-        [panelAutoHideSwitch, 'title', [_('Auto-hide Taskbar'), _('Auto-hide Panel')]],
-        [panelAutoHideSwitch, 'tooltip_text', [
-            _('Reveal the taskbar when the pointer reaches its screen edge'),
-            _('Reveal the panel when the pointer reaches its screen edge'),
-        ]],
         [panelMenuClickOnlySwitch, 'title', [_('Taskbar Menus Require Click'), _('Panel Menus Require Click')]],
         [notificationBannerSwitch, 'title', [_('Taskbar-aligned Notification Banners'), _('Panel-aligned Notification Banners')]],
         [notificationBannerSwitch, 'tooltip_text', [
