@@ -124,6 +124,7 @@ export function addTransparencyRows(group, settings, connectSettings, {
         title: _('Animation Duration'),
         lower: 0,
         upper: 2000,
+        curve: 2,
         step: 10,
     }, connectSettings);
     animationRow.tooltip_text = _('Time taken to change between the two levels');

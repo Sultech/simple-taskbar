@@ -19,12 +19,10 @@ import {
     setPanelAxisProfilesEnabled,
     setPanelMode,
 } from '../shared/panelModeProfiles.js';
-import {DefaultPanelWindowSettings} from '../shared/defaultPanelWindowSettings.js';
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
-import {createApplicationGroupingOptionsButton} from './applicationGroupingDialog.js';
 import {bindPanelLabels} from './panelLabels.js';
 import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
-import {addSwitchRow} from './preferencesWidgets.js';
+import {createSwitchRow} from './preferencesWidgets.js';
 import {SettingsPage} from './settingsSubpage.js';
 import {
     addChoiceCards,
@@ -179,14 +177,12 @@ export function addModesPage({
     });
 
     const windowsCard = addCardGroup(modesPage, {title: _('Running Windows')});
-    const labelOptionsButton = createApplicationGroupingOptionsButton(new DefaultPanelWindowSettings(settings));
-    const {row: windowsRow, toggle: windowsToggle} = addSwitchRow(windowsCard, settings, {
+    const windowsRow = createSwitchRow(settings, {
         key: 'default-panel-show-running-windows',
         title: _('Show Running Windows'),
-        addSuffix: row => row.add_suffix(labelOptionsButton),
     });
-    windowsRow.tooltip_text = _('Show running windows with labels on horizontal default panels');
-    addIcon(windowsRow, 'focus-windows-symbolic');
+    windowsRow.tooltip_text = _('Show running windows with labels on horizontal default panels; their options are on the Apps pages');
+    windowsCard.add(addIcon(windowsRow, 'focus-windows-symbolic'));
 
     const profilesCard = addCardGroup(modesPage, {title: _('Orientation')});
     const profileRows = new Map();
@@ -223,7 +219,6 @@ export function addModesPage({
         const panelWindows = current === PANEL_MODE_DEFAULT || dockMode;
         windowsCard.group.visible = panelWindows && settings.get_boolean('default-gnome-panel') && !panelIsVertical(settings);
         windowsCard.group.title = dockMode ? _('GNOME Panel') : _('Running Windows');
-        labelOptionsButton.visible = windowsToggle.active;
         profileRows.get(PANEL_MODE_TASKBAR).visible = current === PANEL_MODE_TASKBAR;
         profileRows.get(PANEL_MODE_DOCK).visible = current === PANEL_MODE_DOCK;
         const defaultProfileRow = profileRows.get(PANEL_MODE_DEFAULT);

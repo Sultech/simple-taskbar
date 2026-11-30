@@ -22,7 +22,6 @@ export class SettingsSearchController {
         this._window = window;
         this._pages = [];
         this._subpages = [];
-        this._optionDialogs = new Set();
         this._dialog = null;
         this._dialogClosedId = 0;
         this._pendingResult = null;
@@ -67,7 +66,7 @@ export class SettingsSearchController {
         const status = new Adw.StatusPage({
             icon_name: 'system-search-symbolic',
             title: _('Search Settings'),
-            description: _('Find settings in any page or options dialog'),
+            description: _('Find settings on any page'),
         });
         const stack = new Gtk.Stack();
         stack.add_named(status, 'status');
@@ -90,11 +89,6 @@ export class SettingsSearchController {
             this._dialog.disconnect(this._dialogClosedId);
             this._dialog = null;
             this._dialogClosedId = 0;
-            for (const dialog of this._optionDialogs) {
-                if (!selected || dialog !== selected.dialog)
-                    dialog._settingsSearchDispose();
-            }
-            this._optionDialogs.clear();
             if (selected)
                 this._activate(selected);
         });
@@ -105,7 +99,7 @@ export class SettingsSearchController {
             const terms = searchText(search.text).trim().split(/\s+/);
             if (!terms[0]) {
                 status.title = _('Search Settings');
-                status.description = _('Find settings in any page or options dialog');
+                status.description = _('Find settings on any page');
                 stack.visible_child_name = 'status';
                 return;
             }
@@ -114,11 +108,10 @@ export class SettingsSearchController {
                 terms.every(term => entry.text.includes(term)))
                 .sort((a, b) => Number(b.available) - Number(a.available));
             for (const entry of matches) {
-                const result = new Adw.ActionRow({
-                    title: entry.row.title,
-                    subtitle: entry.path.join(' › '),
-                    activatable: true,
-                });
+                const path = entry.path.join(' › ');
+                const result = new Adw.ActionRow({use_markup: false, activatable: true});
+                result.title = entry.title;
+                result.subtitle = entry.available ? path : `${path}\n${entry.reason}`;
                 if (!entry.available)
                     result.add_css_class('dim-label');
                 result.add_suffix(new Gtk.Image({icon_name: 'go-next-symbolic'}));
@@ -149,10 +142,9 @@ export class SettingsSearchController {
                 sidebarRow: null,
                 available: true,
                 path: [page.title],
+                keywords: [],
                 isIncluded: () => true,
                 select: () => {},
-                dialog: null,
-                focusRow: null,
             }, entries);
         }
         const layout = this._window._preferencesLayout;
@@ -162,6 +154,7 @@ export class SettingsSearchController {
             root = page,
             isIncluded = () => true,
             extraPath = () => [],
+            keywords = [],
             select = () => {},
         } of this._subpages) {
             if (!isIncluded())
@@ -172,10 +165,9 @@ export class SettingsSearchController {
                 sidebarRow: row,
                 available: subpageAvailable,
                 path: [...layout.pagePath(row), ...extraPath()],
+                keywords,
                 isIncluded,
                 select,
-                dialog: null,
-                focusRow: null,
             }, entries);
         }
         return entries;
@@ -200,15 +192,17 @@ export class SettingsSearchController {
     }
 
     _indexWidgets(root, context, entries) {
-        const seen = new Set();
+        const seen = new Map();
         for (const widget of widgets(root)) {
-            if (widget instanceof Adw.PreferencesRow && widget.title && this._isShown(widget, root)) {
+            const title = widget instanceof Adw.PreferencesRow ? widget.title : widget._settingsSearchTitle;
+            if (title) {
                 const expander = widget.get_ancestor(Adw.ExpanderRow);
                 if (expander && widget instanceof Adw.ActionRow && widget.title === expander.title)
                     continue;
 
                 const path = [...context.path];
-                const available = context.available && this._isAvailable(widget, root);
+                const shown = this._isShown(widget, root);
+                const available = context.available && shown && this._isAvailable(widget, root);
                 for (let parent = widget.get_parent(); parent && parent !== root; parent = parent.get_parent()) {
                     if (parent instanceof Adw.PreferencesGroup ||
                         parent instanceof Adw.ExpanderRow) {
@@ -218,7 +212,7 @@ export class SettingsSearchController {
                 }
                 const subtitle = widget instanceof Adw.ActionRow || widget instanceof Adw.ExpanderRow
                     ? widget.subtitle : '';
-                const labels = [...path, widget.title, subtitle, widget.tooltip_text];
+                const labels = [...path, ...context.keywords, title, subtitle, widget.tooltip_text];
                 for (const child of widgets(widget)) {
                     if (child instanceof Gtk.DropDown) {
                         const model = child.model;
@@ -229,33 +223,25 @@ export class SettingsSearchController {
                     }
                 }
                 const text = searchText(labels.join(' '));
-                if (!seen.has(text)) {
-                    seen.add(text);
-                    entries.push({
-                        ...context,
-                        row: widget,
-                        focusRow: context.page
-                            ? context.focusRow ?? this._switchedOffExpander(widget) ?? widget
-                            : null,
-                        path,
-                        text,
-                        available,
-                    });
-                }
-            }
-            if (widget instanceof Gtk.Button && widget._settingsSearchCreateDialog) {
-                const dialog = widget._settingsSearchCreateDialog(this._window);
-                this._optionDialogs.add(dialog);
-                const buttonAvailable = context.available && this._isAvailable(widget, root);
-                this._indexWidgets(dialog.get_content(), {
+                const entry = {
                     ...context,
-                    dialog: buttonAvailable ? dialog : context.dialog,
-                    available: buttonAvailable,
-                    focusRow: buttonAvailable
-                        ? context.focusRow
-                        : context.focusRow ?? widget.get_ancestor(Adw.PreferencesRow),
-                    path: [...context.path, widget.tooltip_text],
-                }, entries);
+                    row: widget,
+                    title,
+                    focusRow: context.page
+                        ? this._switchedOffExpander(widget) ?? widget
+                        : null,
+                    path,
+                    text,
+                    available,
+                    reason: available ? '' : this._unavailableReason(widget, context, shown),
+                };
+                const index = seen.get(text);
+                if (index === undefined) {
+                    seen.set(text, entries.length);
+                    entries.push(entry);
+                } else if (available && !entries[index].available) {
+                    entries[index] = entry;
+                }
             }
         }
     }
@@ -267,6 +253,15 @@ export class SettingsSearchController {
                 return false;
         }
         return true;
+    }
+
+    _unavailableReason(widget, context, shown) {
+        if (!context.available)
+            return _('Not available in the current mode');
+        const expander = this._switchedOffExpander(widget);
+        if (expander)
+            return _('Turn on %s first').replace('%s', expander.title);
+        return shown ? _('Turned off by another setting') : _('Hidden by another setting on this page');
     }
 
     _switchedOffExpander(widget) {
@@ -289,8 +284,8 @@ export class SettingsSearchController {
         }
         layout.showPage(entry.page);
         entry.select();
-        if (entry.dialog)
-            entry.dialog.present();
+        if (!entry.available)
+            layout.addToast(new Adw.Toast({title: entry.reason, timeout: 4}));
         if (!entry.focusRow)
             return;
         for (let parent = entry.focusRow.get_parent(); parent; parent = parent.get_parent()) {
@@ -308,10 +303,6 @@ export class SettingsSearchController {
             this._dialog.force_close();
             this._dialog = null;
         }
-        for (const dialog of this._optionDialogs)
-            dialog._settingsSearchDispose();
-        this._optionDialogs.clear();
-        this._optionDialogs = null;
         this._pages = null;
         this._subpages = null;
         this._window = null;

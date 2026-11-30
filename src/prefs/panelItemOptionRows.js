@@ -6,7 +6,7 @@ import Gio from 'gi://Gio';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {START_BUTTON_LOCATION_KEY, clockStyleKey, startButtonAlignmentKey} from '../shared/panelModeSettings.js';
-import {startButtonPlaced} from '../shared/startButtonLocation.js';
+import {startButtonPlaced, startButtonPositionChoosable} from '../shared/startButtonLocation.js';
 import {bindPanelLabels} from './panelLabels.js';
 import {addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addColorRow, addComboRow, addToggleChoiceRow, createStateChoiceRow, createSwitchRow} from './preferencesWidgets.js';
@@ -47,7 +47,7 @@ export function addClockOptionRows(rows, settings, connectSettings) {
         _('Windows uses a lighter font and stacks the time above the date or weekday when the taskbar has room'),
         _('Windows uses a lighter font and stacks the time above the date or weekday when the panel has room'),
     ]]]);
-    const dateOrderRow = addToggleChoiceRow(rows, settings, {
+    const dateOrderRow = addComboRow(rows, settings, {
         key: 'clock-date-order',
         title: _('Date Order'),
         choices: [
@@ -85,6 +85,7 @@ export function addFocusedAppOptionRows(rows, settings, connectSettings) {
         title: _('Maximum Width'),
         lower: 80,
         upper: 800,
+        curve: 2,
         step: 10,
     }, connectSettings);
     widthRow.tooltip_text = _('Longer labels are shortened with an ellipsis');
@@ -151,11 +152,14 @@ export function addStartButtonOptionRows(rows, settings, connectSettings) {
     const sync = () => {
         const available = startButtonPlaced(settings) && !settings.get_boolean('windows-xp-theme-enabled');
         followSwitch.sensitive = available;
+        followSwitch.visible = startButtonPositionChoosable(settings);
         startMenuSwitch.sensitive = available;
     };
     for (const key of [
         'default-gnome-panel',
         'dock-mode',
+        'dock-panel-mode',
+        'taskbar-dynamic',
         'windows-xp-theme-enabled',
         START_BUTTON_LOCATION_KEY,
     ])

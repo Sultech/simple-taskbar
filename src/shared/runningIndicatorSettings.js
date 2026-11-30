@@ -22,6 +22,17 @@ export const RUNNING_INDICATOR_POSITIONS = [
     'right',
 ];
 
+export const RUNNING_INDICATOR_APPEARANCE_KEYS = Object.freeze([
+    'running-indicator-position',
+    'running-indicator-style',
+    'running-indicator-size',
+    'running-indicator-full-length',
+    'custom-indicator-colors-enabled',
+    'match-icon-color',
+    'focused-indicator-color',
+    'unfocused-indicator-color',
+]);
+
 export const RUNNING_INDICATOR_RESERVE_SETTINGS = Object.freeze({
     enabled: 'running-indicator-reserve-enabled',
     symmetrical: 'running-indicator-reserve-symmetrical',

@@ -94,7 +94,7 @@ function addBottomHotEdgePreview(page, settings, connectSettings) {
 
 export function addBottomHotEdgeGroup(page, settings, connectSettings) {
     addBottomHotEdgePreview(page, settings, connectSettings);
-    const card = addCardGroup(page);
+    const card = addCardGroup(page, {title: _('Hot Edge')});
     card.group.tooltip_text = _('These options apply to the mode that is currently active');
     const enabledSwitch = addCardSwitch(card, settings, {
         key: 'hot-edge-overview-enabled',

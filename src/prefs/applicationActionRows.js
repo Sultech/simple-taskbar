@@ -102,7 +102,7 @@ export function addClickActionsCard(page, settings, connectSettings) {
 
     const otherActions = new Adw.ExpanderRow({title: _('Other Click Actions')});
     otherActions.tooltip_text = _('Configure modifier-click and middle-click actions');
-    card.add(addIcon(otherActions, 'input-keyboard-symbolic'));
+    card.add(addIcon(otherActions, 'view-more-symbolic'));
     const rows = {add: row => otherActions.add_row(row)};
     const choices = getClickActionOptionChoices();
     for (const {tooltip, ...options} of clickActionRows()) {
@@ -124,7 +124,7 @@ export function addPreviewOptionsRow(card, settings, connectSettings) {
         ['show-window-previews-timeout', _('Time Before Showing'), _('Delay in milliseconds before opening a preview')],
         ['leave-timeout', _('Time Before Hiding'), _('Delay in milliseconds before closing a preview')],
     ]) {
-        const row = addSliderRow(rows, settings, {key, title, unit: 'ms', lower: 0, upper: 2000, step: 25}, connectSettings);
+        const row = addSliderRow(rows, settings, {key, title, unit: 'ms', lower: 0, upper: 2000, step: 25, curve: 2}, connectSettings);
         row.tooltip_text = tooltip;
         addIcon(row, 'preferences-system-time-symbolic');
     }
@@ -146,6 +146,7 @@ export function addPreviewOptionsRow(card, settings, connectSettings) {
         unit: 'ms',
         lower: 50,
         upper: 2000,
+        curve: 2,
         step: 25,
     }, connectSettings);
     peekDelay.tooltip_text = _('Delay in milliseconds before peeking');

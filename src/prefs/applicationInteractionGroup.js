@@ -25,7 +25,7 @@ import {
     addToggleChoiceRow,
     createSwitchRow,
 } from './preferencesWidgets.js';
-import {bindPanelLabels} from './panelLabels.js';
+import {bindBarLabels, bindPanelLabels} from './panelLabels.js';
 import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 
@@ -149,6 +149,7 @@ function addScrollDelayRow(card, settings, connectSettings, key) {
         lower: 5,
         upper: 250,
         step: 5,
+        curve: 2,
     }, connectSettings), 'preferences-system-time-symbolic');
 }
 
@@ -160,7 +161,7 @@ function addAppIconScrollCard(page, settings, connectSettings) {
         choices: scrollActionChoices(),
     }, connectSettings);
     action.tooltip_text = _('Choose what happens when scrolling over an application icon');
-    addIcon(action, 'input-mouse-symbolic');
+    addIcon(action, 'input-touchpad-symbolic');
     const timing = new Adw.ExpanderRow({
         title: _('Scroll Timing'),
         tooltip_text: _('Choose how quickly scrolling over an app icon can repeat'),
@@ -169,9 +170,16 @@ function addAppIconScrollCard(page, settings, connectSettings) {
     const rows = {add: row => timing.add_row(row)};
     const follow = createSwitchRow(settings, {
         key: 'scroll-icon-follow-panel-delay',
-        title: _('Use Bar Scroll Delay'),
+        title: '',
     });
-    follow.tooltip_text = _('Use the same delay as scrolling over empty bar space');
+    bindBarLabels(settings, connectSettings, [
+        [follow, 'title', [_('Use Taskbar Scroll Delay'), _('Use Panel Scroll Delay'), _('Use Dock Scroll Delay')]],
+        [follow, 'tooltip_text', [
+            _('Use the same delay as scrolling over empty taskbar space'),
+            _('Use the same delay as scrolling over empty panel space'),
+            _('Use the same delay as scrolling over empty dock space'),
+        ]],
+    ]);
     rows.add(addIcon(follow, 'insert-link-symbolic'));
     const delay = addScrollDelayRow(rows, settings, connectSettings, 'scroll-icon-delay');
     delay.tooltip_text = _('Minimum delay between app icon scrolls in milliseconds');
@@ -190,14 +198,25 @@ function addAppIconScrollCard(page, settings, connectSettings) {
 export function addEmptyBarScrollCard(page, settings, connectSettings, {dock}) {
     const prefix = dock ? 'dock-' : '';
     const actionKey = prefix + 'workspace-scroll-action';
-    const card = addCardGroup(page, {title: _('Empty Bar Scrolling')});
+    const card = addCardGroup(page);
     const action = addComboRow(card, settings, {
         key: actionKey,
         title: _('Scroll Action'),
         choices: scrollActionChoices(true),
     }, connectSettings);
-    action.tooltip_text = _('Choose what happens when scrolling over empty bar space');
-    addIcon(action, 'input-mouse-symbolic');
+    if (dock) {
+        card.group.title = _('Empty Dock Scrolling');
+        action.tooltip_text = _('Choose what happens when scrolling over empty dock space');
+    } else {
+        bindPanelLabels(settings, connectSettings, [
+            [card.group, 'title', [_('Empty Taskbar Scrolling'), _('Empty Panel Scrolling')]],
+            [action, 'tooltip_text', [
+                _('Choose what happens when scrolling over empty taskbar space'),
+                _('Choose what happens when scrolling over empty panel space'),
+            ]],
+        ]);
+    }
+    addIcon(action, 'input-touchpad-symbolic');
     const delay = addScrollDelayRow(card, settings, connectSettings, prefix + 'workspace-scroll-delay');
     delay.tooltip_text = _('Minimum delay between empty-space scroll actions in milliseconds');
     const direction = createSwitchRow(settings, {
@@ -208,7 +227,7 @@ export function addEmptyBarScrollCard(page, settings, connectSettings, {dock}) {
         _('Use traditional scrolling on the taskbar, the Dock, window previews, the volume icon and Quick Settings sliders'),
         _('Use traditional scrolling on the panel, the Dock, window previews, the volume icon and Quick Settings sliders'),
     ]]]);
-    card.add(addIcon(direction, 'view-refresh-symbolic'));
+    card.add(addIcon(direction, 'object-flip-vertical-symbolic'));
     const sync = () => {
         const available = !dock || (settings.get_boolean('dock-mode') && !settings.get_boolean('windows-xp-theme-enabled'));
         card.group.sensitive = available;
@@ -297,7 +316,7 @@ export function addApplicationInteractionGroup({
         settings,
         {
             key: 'animate-appicon-hover-animation-type',
-            title: _('Hover Animation Type'),
+            title: _('Hover Animation'),
             choices: hoverAnimationChoices,
             choicesProvider: () => appIconMagnifyAllowed(settings)
                 ? hoverAnimationChoices

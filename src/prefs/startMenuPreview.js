@@ -281,7 +281,7 @@ export function addStartMenuPreview(page, settings, connectSettings) {
     return preview;
 }
 
-const TILE_HEIGHT = 128;
+const TILE_HEIGHT = 168;
 const MENU_SIZE = {width: 280, height: 260};
 const SPOTLIGHT_SIZE = {width: 240, height: 132};
 
@@ -308,7 +308,7 @@ function createFeatureTile(settings, connectSettings, {key, title, caption, labe
         cr.$dispose();
     });
     const text = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, hexpand: true, valign: Gtk.Align.CENTER});
-    text.append(new Gtk.Label({label: title, xalign: 0, css_classes: ['heading']}));
+    text.append(new Gtk.Label({label: title, xalign: 0, wrap: true, css_classes: ['heading']}));
     text.append(new Gtk.Label({label: caption, xalign: 0, wrap: true, css_classes: ['caption', 'dim-label']}));
     const footer = new Gtk.Box({spacing: 12});
     footer.append(text);
@@ -317,6 +317,7 @@ function createFeatureTile(settings, connectSettings, {key, title, caption, labe
     content.append(area);
     content.append(footer);
     const tile = new Gtk.Button({child: content, hexpand: true, css_classes: ['card', 'simple-taskbar-feature-tile']});
+    tile._settingsSearchTitle = title;
     tile.connect('clicked', () => {
         featureSwitch.active = !featureSwitch.active;
     });

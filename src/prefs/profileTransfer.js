@@ -171,6 +171,7 @@ export function addProfileTransferGroup(
     const row = new Adw.ActionRow({
         title: _('Export and Import Profiles'),
     });
+    row.add_prefix(new Gtk.Image({icon_name: 'send-to-symbolic'}));
     bindPanelLabels(settings, connectSettings, [[row, 'subtitle', [
         _('Save Taskbar settings, Dock settings, and Start Menu pins to a file'),
         _('Save Panel settings, Dock settings, and Start Menu pins to a file'),

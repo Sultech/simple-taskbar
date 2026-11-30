@@ -4,6 +4,9 @@
 import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as BoxPointer from 'resource:///org/gnome/shell/ui/boxpointer.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js';
+
+import {usesPanelName} from './shared/panelModeSettings.js';
 
 const SHELL_VERSION = parseInt(Config.PACKAGE_VERSION);
 
@@ -14,6 +17,19 @@ function popupAnimation(animate) {
     return animate
         ? BoxPointer.PopupAnimation.FULL
         : BoxPointer.PopupAnimation.NONE;
+}
+
+export function addBarSettingsAction(menu, settings, openPreferences) {
+    const isDock = settings.isDock;
+    const label = () => isDock ? _('Dock Settings')
+        : usesPanelName(settings) ? _('Panel Settings') : _('Taskbar Settings');
+    const item = menu.addAction(label(), () => {
+        settings.set_string('target-prefs-page', isDock ? 'dock' : 'taskbar');
+        openPreferences();
+    });
+    return () => {
+        item.label.text = label();
+    };
 }
 
 export function openPopupMenu(menu) {

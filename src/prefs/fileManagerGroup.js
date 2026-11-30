@@ -95,10 +95,10 @@ function addFileManagerPreview(page, settings, connectSettings) {
 
 export function addFileManagerGroup(page, settings, connectSettings) {
     addFileManagerPreview(page, settings, connectSettings);
-    const card = addCardGroup(page);
+    const card = addCardGroup(page, {title: _('Files')});
     const placesRow = addCardSwitch(card, settings, {
         key: 'nautilus-places-enabled',
-        title: _('Nautilus Folder Shortcuts'),
+        title: _('Folder Shortcuts in Files'),
         tooltip: '',
         iconName: 'folder-symbolic',
     });

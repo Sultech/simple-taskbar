@@ -9,124 +9,6 @@ import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {SettingsSignalTracker} from './settingsSignalTracker.js';
-
-function createPreferencesDialogContent(dialog, cleanup) {
-    const signalTracker = new SettingsSignalTracker();
-    const toolbarView = new Adw.ToolbarView();
-    dialog.content = toolbarView;
-
-    const headerBar = new Adw.HeaderBar({
-        show_end_title_buttons: false,
-        show_start_title_buttons: false,
-    });
-    toolbarView.add_top_bar(headerBar);
-
-    const resetButton = new Gtk.Button({
-        label: _('Reset to Defaults'),
-        valign: Gtk.Align.CENTER,
-    });
-    resetButton.connect('clicked', () => dialog._reset());
-    headerBar.pack_start(resetButton);
-
-    const closeButton = new Gtk.Button({
-        label: _('Close'),
-        valign: Gtk.Align.CENTER,
-    });
-    closeButton.connect('clicked', () => dialog.close());
-    headerBar.pack_end(closeButton);
-
-    const content = new Gtk.Box({
-        orientation: Gtk.Orientation.VERTICAL,
-        spacing: 24,
-        margin_top: 24,
-        margin_bottom: 24,
-        margin_start: 24,
-        margin_end: 24,
-    });
-    toolbarView.content = new Gtk.ScrolledWindow({
-        child: content,
-        hscrollbar_policy: Gtk.PolicyType.NEVER,
-        vscrollbar_policy: Gtk.PolicyType.AUTOMATIC,
-        vexpand: true,
-    });
-
-    const releaseSettings = () => {
-        signalTracker.destroy();
-        if (cleanup)
-            cleanup();
-        dialog._settings = null;
-    };
-    const closeRequestId = dialog.connect('close-request', releaseSettings);
-    dialog._settingsSearchDispose = () => {
-        dialog.disconnect(closeRequestId);
-        releaseSettings();
-        dialog.destroy();
-    };
-
-    return {
-        addGroup: params => {
-            const group = new Adw.PreferencesGroup(params);
-            content.append(group);
-            return group;
-        },
-        connectSettings: (object, signal, callback) =>
-            signalTracker.connect(object, signal, callback),
-    };
-}
-
-export const PreferencesOptionsDialog = GObject.registerClass(
-class PreferencesOptionsDialog extends Adw.Window {
-    constructor({settings, parent, title, width, height, cleanup = null}) {
-        super({
-            title,
-            transient_for: parent,
-            modal: true,
-            default_width: width,
-            default_height: height,
-        });
-
-        this._settings = settings;
-        this._dialogContent = createPreferencesDialogContent(this, cleanup);
-    }
-
-    _resetKeys() {
-        return [];
-    }
-
-    _reset() {
-        for (const key of this._resetKeys())
-            this._settings.reset(key);
-    }
-}
-);
-
-export function createPreferencesDialogButton(
-    settings,
-    tooltip,
-    DialogClass,
-    dialogOptions = {}
-) {
-    const button = new Gtk.Button({
-        tooltip_text: tooltip,
-        valign: Gtk.Align.CENTER,
-    });
-    setButtonIcon(button, 'emblem-system-symbolic');
-    button.add_css_class('flat');
-    button.add_css_class('circular');
-    button._settingsSearchCreateDialog = parent =>
-        new DialogClass({
-            settings,
-            parent,
-            ...dialogOptions,
-        });
-    button.connect('clicked', () => {
-        const dialog = button._settingsSearchCreateDialog(button.get_root());
-        dialog.present();
-    });
-    return button;
-}
-
 export function setButtonIcon(button, iconName) {
     button.set_child(new Gtk.Image({
         icon_name: iconName,
@@ -196,25 +78,6 @@ export function createSwitchExpanderRow(settings, {
         connectSettings(settings, `changed::${keyChangedKey}`, bindKey);
     bindKey();
     return row;
-}
-
-export function addSwitchRow(group, settings, {
-    key,
-    title,
-    subtitle = '',
-    addSuffix = () => {},
-}) {
-    const toggle = new Gtk.Switch({
-        valign: Gtk.Align.CENTER,
-        active: settings.get_boolean(key),
-    });
-    const row = new Adw.ActionRow({title, subtitle});
-    addSuffix(row);
-    row.add_suffix(toggle);
-    row.activatable_widget = toggle;
-    group.add(row);
-    settings.bind(key, toggle, 'active', Gio.SettingsBindFlags.DEFAULT);
-    return {row, toggle};
 }
 
 export function addSpinRow(group, settings, {
@@ -381,9 +244,12 @@ export function createPanelOrderRow(settings, {
     const rebuild = () => {
         const current = positionChoices.filter(choice => choice.value === currentPosition());
         const positions = locked ? current.concat(positionChoices).slice(0, 1) : positionChoices;
+        const changed = positions.length !== model.length ||
+            positions.some((choice, index) => choice.value !== model[index].value || choice.label !== model[index].label);
         model = positions;
         syncing = true;
-        dropDown.set_model(createChoiceModel(model));
+        if (changed)
+            dropDown.set_model(createChoiceModel(model));
         if (visibleButton)
             visibleButton.active = visibility.get();
         syncing = false;
@@ -467,6 +333,7 @@ export function addComboRow(group, settings, {
     choicesProvider = () => choices,
     choicesChangedKey = null,
     choicesChangedKeys = choicesChangedKey ? [choicesChangedKey] : [],
+    changedKeys = [],
     setValue = value => settings.set_string(key, value),
     configureDropDown = () => {},
     addSuffix = () => {},
@@ -496,7 +363,7 @@ export function addComboRow(group, settings, {
         if (choice)
             setValue(choice.value);
     });
-    connectSettings(settings, `changed::${key}`, () => {
+    const syncValue = () => {
         const value = getValue();
         const index = currentChoices.findIndex(
             choice => choice.value === value
@@ -506,7 +373,9 @@ export function addComboRow(group, settings, {
             dropDown.selected = index;
             syncingChoices = false;
         }
-    });
+    };
+    for (const changedKey of [key, ...changedKeys])
+        connectSettings(settings, `changed::${changedKey}`, syncValue);
     for (const changedKey of choicesChangedKeys) {
         connectSettings(settings, `changed::${changedKey}`, () => {
             currentChoices = choicesProvider();
@@ -560,8 +429,8 @@ export function addColorRow(group, settings, {
     return row;
 }
 
-export function createStateChoiceRow(settings, connectSettings, {title, tooltip = '', choices, getValue, setValue, changedKeys}) {
-    const box = new Gtk.Box({valign: Gtk.Align.CENTER, homogeneous: true, css_classes: ['linked']});
+export function addToggleButtons(row, choices, onSelected, {homogeneous = false} = {}) {
+    const box = new Gtk.Box({valign: Gtk.Align.CENTER, homogeneous, css_classes: ['linked']});
     const buttons = new Map();
     let firstButton = null;
     let syncing = false;
@@ -570,18 +439,23 @@ export function createStateChoiceRow(settings, connectSettings, {title, tooltip 
         firstButton ??= button;
         button.connect('toggled', () => {
             if (!syncing && button.active)
-                setValue(value);
+                onSelected(value);
         });
         buttons.set(value, button);
         box.append(button);
     }
-    const row = new Adw.ActionRow({title, tooltip_text: tooltip});
     row.add_suffix(box);
-    const sync = () => {
+    return value => {
         syncing = true;
-        buttons.get(getValue()).active = true;
+        buttons.get(value).active = true;
         syncing = false;
     };
+}
+
+export function createStateChoiceRow(settings, connectSettings, {title, tooltip = '', choices, getValue, setValue, changedKeys}) {
+    const row = new Adw.ActionRow({title, tooltip_text: tooltip});
+    const setActive = addToggleButtons(row, choices, setValue, {homogeneous: true});
+    const sync = () => setActive(getValue());
     for (const key of changedKeys)
         connectSettings(settings, `changed::${key}`, sync);
     sync();
@@ -596,31 +470,10 @@ export function addToggleChoiceRow(group, settings, {
     setValue = value => settings.set_string(key, value),
     addSuffix = () => {},
 }, connectSettings) {
-    const box = new Gtk.Box({
-        valign: Gtk.Align.CENTER,
-        css_classes: ['linked'],
-    });
-    const buttons = new Map();
-    let firstButton = null;
-    let syncing = false;
-    for (const {value, label} of choices) {
-        const button = new Gtk.ToggleButton({label, group: firstButton});
-        firstButton ??= button;
-        button.connect('toggled', () => {
-            if (!syncing && button.active)
-                setValue(value);
-        });
-        buttons.set(value, button);
-        box.append(button);
-    }
-    const sync = () => {
-        syncing = true;
-        buttons.get(settings.get_string(key)).active = true;
-        syncing = false;
-    };
     const row = new Adw.ActionRow({title, subtitle});
     addSuffix(row);
-    row.add_suffix(box);
+    const setActive = addToggleButtons(row, choices, setValue);
+    const sync = () => setActive(settings.get_string(key));
     connectSettings(settings, `changed::${key}`, sync);
     sync();
     group.add(row);

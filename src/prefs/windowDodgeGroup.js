@@ -4,7 +4,7 @@
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {AUTO_HIDE_REVEAL_MODE, DODGE_WINDOW_MODE, pressureRevealAtBottom} from '../shared/autoHideSettings.js';
-import {addComboRow, addToggleChoiceRow, createStateChoiceRow} from './preferencesWidgets.js';
+import {addComboRow, addToggleChoiceRow} from './preferencesWidgets.js';
 import {bindPanelLabels} from './panelLabels.js';
 import {addBarPreview, addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
@@ -66,8 +66,9 @@ export function addWindowDodgeGroup(
         previewTheme,
         visibility: {autoHideKey: autohideKey, dodgeKey: enabledKey, pointerRevealKey},
     });
-    const visibilityCard = addCardGroup(page);
-    const visibilityRow = createStateChoiceRow(settings, connectSettings, {
+    const visibilityCard = addCardGroup(page, {title: _('Hiding')});
+    const visibilityRow = addComboRow(visibilityCard, settings, {
+        key: autohideKey,
         title: _('Visibility'),
         choices: [
             {value: 'always', label: _('Always Shown')},
@@ -83,9 +84,9 @@ export function addWindowDodgeGroup(
             settings.set_boolean(autohideKey, value === 'autohide');
             settings.set_boolean(enabledKey, value === 'dodge');
         },
-        changedKeys: [autohideKey, enabledKey],
-    });
-    visibilityCard.add(addIcon(visibilityRow, 'view-reveal-symbolic'));
+        changedKeys: [enabledKey],
+    }, connectSettings);
+    addIcon(visibilityRow, 'view-reveal-symbolic');
     const modeRow = addComboRow(visibilityCard, settings, {
         key: modeKey,
         title: _('Windows to Dodge'),
@@ -116,6 +117,7 @@ export function addWindowDodgeGroup(
         title: _('Reveal Delay'),
         lower: 50,
         upper: 2000,
+        curve: 2,
         step: 50,
     }, connectSettings);
     delayRow.tooltip_text = _('How long the pointer rests on the edge, in milliseconds');
@@ -154,6 +156,7 @@ export function addWindowDodgeGroup(
         title: _('Hide Delay'),
         lower: 0,
         upper: 2000,
+        curve: 2,
         step: 50,
     }, connectSettings);
     addIcon(hideDelayRow, 'preferences-system-time-symbolic');

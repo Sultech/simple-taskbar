@@ -6,8 +6,8 @@ import Gtk from 'gi://Gtk';
 
 import Cairo from 'cairo';
 
-const CARD_WIDTH = 140;
-const CARD_HEIGHT = 88;
+const CARD_MIN_WIDTH = 100;
+const CARD_HEIGHT = 104;
 const SCREEN_INSET = 5;
 const SCREEN_RADIUS = 8;
 const RING_WIDTH = 3;
@@ -217,9 +217,9 @@ export function addChoiceCards(group, {choices, columns, onSelected, connectSett
     };
     for (const [index, {value, label, draw, tooltip = null}] of choices.entries()) {
         const area = new Gtk.DrawingArea({
-            content_width: CARD_WIDTH,
+            content_width: CARD_MIN_WIDTH,
             content_height: CARD_HEIGHT,
-            halign: Gtk.Align.CENTER,
+            hexpand: true,
         });
 
         const content = new Gtk.Box({
@@ -232,6 +232,7 @@ export function addChoiceCards(group, {choices, columns, onSelected, connectSett
         const labelWidget = new Gtk.Label({
             label,
             justify: Gtk.Justification.CENTER,
+            wrap: true,
         });
         content.append(labelWidget);
 

@@ -10,8 +10,8 @@ import {gettext as _} from 'resource:///org/gnome/shell/extensions/extension.js'
 import {StartMenuController} from './startMenuController.js';
 import {StartButtonContextMenuController} from './startButtonContextMenuController.js';
 import {panelArrowSide, syncMenuArrowSide} from '../panel/panelMenuPositioner.js';
-import {openPanelPopupMenu} from '../popupMenuUtils.js';
-import {dynamicTaskbarEnabled, usesPanelName} from '../shared/panelModeSettings.js';
+import {addBarSettingsAction, openPanelPopupMenu} from '../popupMenuUtils.js';
+import {dynamicTaskbarEnabled} from '../shared/panelModeSettings.js';
 import {setStylePseudoClass} from '../shared/styleUtils.js';
 
 export class StartButtonMenuController {
@@ -263,24 +263,14 @@ export class StartButtonMenuController {
             this._settings.set_string('target-prefs-page', 'start-menu');
             this._openPreferences();
         });
-        const isDock = this._settings.isDock;
-        const settingsLabel = () => isDock ? _('Dock Settings')
-            : usesPanelName(this._settings) ? _('Panel Settings') : _('Taskbar Settings');
-        const settingsItem = menu.addAction(settingsLabel(), () => {
-            this._settings.set_string('target-prefs-page', isDock ? 'dock' : 'taskbar');
-            this._openPreferences();
-        });
-        menu.connect('open-state-changed', (_menu, open) => {
-            if (open)
-                settingsItem.label.text = settingsLabel();
-        });
+        const syncSettingsLabel = addBarSettingsAction(menu, this._settings, () => this._openPreferences());
         menu.actor.hide();
         Main.uiGroup.add_child(menu.actor);
         this._menuManager.addMenu(menu);
         this._contextMenu = menu;
         menu.connectObject('open-state-changed', (_menu, open) => {
             if (open)
-                settingsItem.label.text = settingsLabel();
+                syncSettingsLabel();
             this.notifyMenuOpenStateChanged();
         }, this);
 

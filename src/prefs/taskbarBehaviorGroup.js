@@ -67,14 +67,14 @@ export function addTaskbarBehaviorGroup({
     const menus = addCardGroup(behaviorPage, {title: _('Menus and Notifications')});
     const panelMenuClickOnlySwitch = createSwitchRow(settings, {
         key: 'panel-menu-click-only',
-        title: _('Taskbar Menus Require Click'),
+        title: _('Menus Require Click'),
     });
     panelMenuClickOnlySwitch.tooltip_text = _('Switch between clock, system, and tray menus only when clicked');
     menus.add(addIcon(panelMenuClickOnlySwitch, 'open-menu-symbolic'));
 
     const notificationBannerSwitch = createSwitchRow(settings, {
         key: 'notification-banner-bottom-end',
-        title: _('Taskbar-aligned Notification Banners'),
+        title: _('Align Notifications with the Taskbar'),
     });
     notificationBannerSwitch.tooltip_text = _('Follow the taskbar edge and the clock position');
     menus.add(addIcon(notificationBannerSwitch, 'preferences-system-notifications-symbolic'));
@@ -138,8 +138,7 @@ export function addTaskbarBehaviorGroup({
     multiMonitorPanelsSwitch.tooltip_text = _('Show Activities, applications, clock, and system menu on every monitor');
     monitors.add(addIcon(multiMonitorPanelsSwitch, 'video-joined-displays-symbolic'));
     bindPanelLabels(settings, connectSettings, [
-        [panelMenuClickOnlySwitch, 'title', [_('Taskbar Menus Require Click'), _('Panel Menus Require Click')]],
-        [notificationBannerSwitch, 'title', [_('Taskbar-aligned Notification Banners'), _('Panel-aligned Notification Banners')]],
+        [notificationBannerSwitch, 'title', [_('Align Notifications with the Taskbar'), _('Align Notifications with the Panel')]],
         [notificationBannerSwitch, 'tooltip_text', [
             _('Follow the taskbar edge and the clock position'),
             _('Follow the panel edge and the clock position'),

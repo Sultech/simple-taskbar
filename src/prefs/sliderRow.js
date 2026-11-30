@@ -54,9 +54,10 @@ const SliderArea = GObject.registerClass({
 
 export const SliderRow = GObject.registerClass(
 class SliderRow extends Adw.ActionRow {
-    constructor({title, subtitle = '', lower, upper, step = 1, digits = 0, unit = '', format = null, width = SLIDER_WIDTH}) {
+    constructor({title, subtitle = '', lower, upper, step = 1, digits = 0, unit = '', format = null, width = SLIDER_WIDTH, curve = 1}) {
         super({title, subtitle});
         this._step = step;
+        this._curve = curve;
         this._digits = digits;
         this._unit = unit;
         this._formatValue = format;
@@ -148,6 +149,19 @@ class SliderRow extends Adw.ActionRow {
         return ATTACHED_UNITS.has(this._unit) ? `${text}${this._unit}` : `${text} ${this._unit}`;
     }
 
+    _ratio(value) {
+        const lower = this._adjustment.get_lower();
+        const range = this._adjustment.get_upper() - lower;
+        if (range <= 0)
+            return 0;
+        return Math.min(1, Math.max(0, (value - lower) / range)) ** (1 / this._curve);
+    }
+
+    _valueAt(ratio) {
+        const lower = this._adjustment.get_lower();
+        return lower + ratio ** this._curve * (this._adjustment.get_upper() - lower);
+    }
+
     _displayValue() {
         return this._dragValue ?? this.get_value();
     }
@@ -173,8 +187,7 @@ class SliderRow extends Adw.ActionRow {
     _setFromX(x) {
         const trackWidth = this._area.get_width() - TRACK_PADDING * 2;
         const ratio = Math.min(1, Math.max(0, (x - TRACK_PADDING) / trackWidth));
-        const lower = this._adjustment.get_lower();
-        this._dragValue = this._snap(lower + ratio * (this._adjustment.get_upper() - lower));
+        this._dragValue = this._snap(this._valueAt(ratio));
         this._sync();
     }
 
@@ -238,7 +251,7 @@ class SliderRow extends Adw.ActionRow {
         const alpha = area.is_sensitive() ? 1 : DISABLED_ALPHA;
         const lower = this._adjustment.get_lower();
         const range = this._adjustment.get_upper() - lower;
-        const ratio = range > 0 ? Math.min(1, Math.max(0, (this._displayValue() - lower) / range)) : 0;
+        const ratio = this._ratio(this._displayValue());
 
         const trackX = TRACK_PADDING;
         const trackWidth = width - TRACK_PADDING * 2;
@@ -289,7 +302,7 @@ class SliderRow extends Adw.ActionRow {
         cr.fill();
 
         if (this._mark !== null && range > 0) {
-            const markX = Math.round(trackX + ((this._mark - lower) / range) * trackWidth);
+            const markX = Math.round(trackX + this._ratio(this._mark) * trackWidth);
             const markY = centerY + THUMB_HEIGHT / 2 + MARK_GAP;
             cr.moveTo(markX, markY);
             cr.lineTo(markX, markY + MARK_LENGTH);
@@ -322,11 +335,12 @@ export function addSliderRow(group, settings, {
     step = 1,
     unit = 'px',
     format = null,
+    curve = 1,
     addRow = row => group.add(row),
     getBounds = null,
     boundsChangedKeys = [],
 }, connectSettings) {
-    const row = createSliderRow({title, subtitle, lower, upper, step, unit, format}, connectSettings);
+    const row = createSliderRow({title, subtitle, lower, upper, step, unit, format, curve}, connectSettings);
     let syncing = false;
     row.set_value(settings.get_int(key));
     row.get_adjustment().connect('value-changed', () => {

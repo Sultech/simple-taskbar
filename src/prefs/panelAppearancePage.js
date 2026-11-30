@@ -68,14 +68,24 @@ export function addPanelAppearancePage({
         settings,
         {
             key: 'panel-height',
-            title: _('Taskbar Thickness'),
+            title: _('Thickness'),
             subtitle: '',
             lower: MIN_PANEL_HEIGHT,
             upper: MAX_PANEL_HEIGHT,
+            curve: 2,
         },
         connectSettings
     );
-    bindPanelLabels(settings, connectSettings, [[panelHeightRow, 'title', [_('Taskbar Thickness'), _('Panel Thickness')]]]);
+    bindPanelLabels(settings, connectSettings, [
+        [panelHeightRow, 'tooltip_text', [
+            _('Oversized icons shrink automatically when the taskbar is reduced'),
+            _('Oversized icons shrink automatically when the panel is reduced'),
+        ]],
+        [panelHeightFollowSwitch, 'tooltip_text', [
+            _('Keep the taskbar only as thick as its icons need'),
+            _('Keep the panel only as thick as its icons need'),
+        ]],
+    ]);
     addIcon(panelHeightRow, 'object-flip-vertical-symbolic');
     barLayout.size.add(addIcon(panelHeightFollowSwitch, 'zoom-fit-best-symbolic'));
     const maximizedGroup = addShapeSizeRows(sizePage, barLayout.size, settings, connectSettings, {

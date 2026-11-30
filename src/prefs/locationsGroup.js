@@ -93,7 +93,7 @@ function addScopeLocationsGroup(page, settings, {
             key: 'show-location-separator',
             title: _('Show Location Separator'),
             tooltip: _('Show a line between applications and locations'),
-            iconName: 'object-flip-horizontal-symbolic',
+            iconName: 'simple-taskbar-separator-symbolic',
         }),
         addCardSwitch(card, settings, {
             key: `${prefix}-show-minimized-windows`,

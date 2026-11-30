@@ -60,19 +60,20 @@ function createRowContent(title, iconName, {indent = 0, arrow = false} = {}) {
     });
     if (iconName)
         box.append(new Gtk.Image({icon_name: iconName}));
-    box.append(new Gtk.Label({
+    const label = new Gtk.Label({
         label: title,
         xalign: 0,
         hexpand: true,
         wrap: true,
         natural_wrap_mode: Gtk.NaturalWrapMode.WORD,
-    }));
+    });
+    box.append(label);
     let arrowImage = null;
     if (arrow) {
         arrowImage = new Gtk.Image({icon_name: 'pan-end-symbolic', visible: false});
         box.append(arrowImage);
     }
-    return {box, arrowImage};
+    return {box, label, arrowImage};
 }
 
 export class PreferencesLayout {
@@ -144,8 +145,9 @@ export class PreferencesLayout {
     }
 
     addSection({title, iconName, page = null}) {
-        const section = {title, iconName, page, children: [], header: null, arrow: null, hidden: false};
-        const {box, arrowImage} = createRowContent(title, iconName, {arrow: true});
+        const section = {title, iconName, page, children: [], header: null, label: null, arrow: null, hidden: false};
+        const {box, label, arrowImage} = createRowContent(title, iconName, {arrow: true});
+        section.label = label;
         section.header = new Gtk.ListBoxRow({child: box, selectable: Boolean(page)});
         section.arrow = arrowImage;
         this._rows.set(section.header, {section, page});
@@ -172,6 +174,15 @@ export class PreferencesLayout {
         this._syncSectionHeader(section);
         this._stack.add_child(page);
         return row;
+    }
+
+    setSectionTitle(section, title) {
+        section.title = title;
+        section.label.label = title;
+        if (this._visiblePage === section.page) {
+            this._contentTitle.title = title;
+            this._contentPage.title = title;
+        }
     }
 
     setSectionVisible(section, visible) {

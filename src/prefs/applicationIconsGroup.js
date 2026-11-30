@@ -36,7 +36,6 @@ import {
     addColorRow,
     addComboRow,
     addToggleChoiceRow,
-    createStateChoiceRow,
     createSwitchExpanderRow,
 } from './preferencesWidgets.js';
 
@@ -129,7 +128,7 @@ function addApplicationIconControls({
         },
         connectSettings
     );
-    group.add(addIcon(advanced, 'view-more-symbolic'));
+    group.add(addIcon(advanced, 'document-properties-symbolic'));
     if (!defaultPanelSizing) {
         iconSizeRow.tooltip_text = _('The panel grows automatically when larger icons need more room');
         iconEdgePaddingRow.tooltip_text = edgePaddingTooltip;
@@ -260,9 +259,9 @@ function addIndicatorControls({
     reserveSizeRow.tooltip_text = _('Reserve in pixels');
     addIcon(reserveSizeRow, 'simple-taskbar-side-padding-symbolic');
 
-    const colorModeRow = createStateChoiceRow(settings, connectSettings, {
+    const colorModeRow = addComboRow(colors, settings, {
+        key: 'custom-indicator-colors-enabled',
         title: _('Color'),
-        tooltip: _('Use the theme colors, the application icon color, or colors of your own'),
         choices: [
             {value: 'theme', label: _('Theme')},
             {value: 'match', label: _('Match Icon')},
@@ -277,9 +276,10 @@ function addIndicatorControls({
             settings.set_boolean('custom-indicator-colors-enabled', mode === 'custom');
             settings.set_boolean('match-icon-color', mode === 'match');
         },
-        changedKeys: ['custom-indicator-colors-enabled', 'match-icon-color'],
-    });
-    colors.add(addIcon(colorModeRow, 'color-select-symbolic'));
+        changedKeys: ['match-icon-color'],
+    }, connectSettings);
+    colorModeRow.tooltip_text = _('Use the theme colors, the application icon color, or colors of your own');
+    addIcon(colorModeRow, 'color-select-symbolic');
     const focusedColorRow = addColorRow(colors, settings, {
         key: 'focused-indicator-color',
         title: _('Focused Color'),
@@ -342,7 +342,7 @@ function addOverflowAndIsolationControls({
         tooltip: overflowTooltip,
         iconName: 'view-more-horizontal-symbolic',
     });
-    const style = addToggleChoiceRow(card, settings, {
+    const style = addComboRow(card, settings, {
         key: 'application-overflow-style',
         title: _('Overflow Style'),
         choices: [

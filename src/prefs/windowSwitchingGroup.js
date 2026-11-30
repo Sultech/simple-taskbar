@@ -131,7 +131,7 @@ function addWindowSwitchingPreview(page, settings, connectSettings) {
 
 export function addWindowSwitchingGroup(page, settings, connectSettings) {
     addWindowSwitchingPreview(page, settings, connectSettings);
-    const card = addCardGroup(page);
+    const card = addCardGroup(page, {title: _('Alt-Tab Switcher')});
     const enabledSwitch = addCardSwitch(card, settings, {
         key: 'grid-alt-tab-enabled',
         title: _('Grid Alt-Tab'),
@@ -153,7 +153,7 @@ export function addWindowSwitchingGroup(page, settings, connectSettings) {
             key: 'grid-alt-tab-isolate-workspaces',
             title: _('Isolate Workspaces'),
             tooltip: _('Show windows from the current workspace instead of all workspaces'),
-            iconName: 'view-paged-symbolic',
+            iconName: 'preferences-desktop-multitasking-symbolic',
         }),
         addCardSwitch(card, settings, {
             key: 'grid-alt-tab-isolate-monitors',
@@ -165,7 +165,7 @@ export function addWindowSwitchingGroup(page, settings, connectSettings) {
             key: 'grid-alt-tab-show-on-primary-monitor',
             title: _('Show on Primary Monitor'),
             tooltip: _('Always display the switcher on the primary monitor'),
-            iconName: 'starred-symbolic',
+            iconName: 'preferences-desktop-display-symbolic',
         }),
     ];
     const syncRows = () => {

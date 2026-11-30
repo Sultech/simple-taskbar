@@ -99,15 +99,18 @@ export function addDockAppearanceGroup({
         settings,
         {
             key: DOCK_PANEL_HEIGHT_KEY,
-            title: _('Dock Thickness'),
+            title: _('Thickness'),
             subtitle: '',
             lower: MIN_PANEL_HEIGHT,
             upper: MAX_PANEL_HEIGHT,
+            curve: 2,
         },
         connectSettings
     );
     bindThicknessLowerBound(settings, connectSettings, dockPanelHeightRow);
     addIcon(dockPanelHeightRow, 'object-flip-vertical-symbolic');
+    dockPanelHeightRow.tooltip_text = _('Oversized icons shrink automatically when the Dock is made thinner');
+    dockPanelHeightFollowSwitch.tooltip_text = _('Keep the Dock only as thick as its icons need');
     barLayout.size.add(addIcon(dockPanelHeightFollowSwitch, 'zoom-fit-best-symbolic'));
     const maximizedGroup = addShapeSizeRows(sizePage, barLayout.size, settings, connectSettings, {dock: true});
 

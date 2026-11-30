@@ -3,6 +3,7 @@
 
 import {defaultPanelWindowsEnabled} from './panelApplicationVisibility.js';
 import {CachedSettings, RemappedSettings} from './remappedSettings.js';
+import {RUNNING_INDICATOR_APPEARANCE_KEYS} from './runningIndicatorSettings.js';
 
 export const DEFAULT_PANEL_WINDOW_SETTING_KEYS = Object.freeze([
     'app-alignment',
@@ -14,14 +15,7 @@ export const DEFAULT_PANEL_WINDOW_SETTING_KEYS = Object.freeze([
     'group-apps-label-max-width',
     'group-apps-use-fixed-width',
     'combine-app-buttons-mode',
-    'running-indicator-position',
-    'running-indicator-style',
-    'running-indicator-size',
-    'running-indicator-full-length',
-    'custom-indicator-colors-enabled',
-    'match-icon-color',
-    'focused-indicator-color',
-    'unfocused-indicator-color',
+    ...RUNNING_INDICATOR_APPEARANCE_KEYS,
     'running-indicator-reserve-enabled',
     'running-indicator-reserve-symmetrical',
     'running-indicator-reserve-size',

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 sultech
 
 import {isDefaultPanelWithoutDock} from './panelModeProfiles.js';
-import {START_BUTTON_LOCATION_KEY, startButtonInPanel} from './panelModeSettings.js';
+import {START_BUTTON_LOCATION_KEY, dynamicTaskbarEnabled, startButtonInPanel} from './panelModeSettings.js';
 
 function startButtonEnabled(settings) {
     return settings.get_boolean('windows-start-menu-enabled') ||
@@ -21,6 +21,15 @@ export function startButtonVisible(settings) {
 
 export function startButtonPlaced(settings) {
     return !isDefaultPanelWithoutDock(settings) || startButtonInPanel(settings);
+}
+
+export function startButtonPositionChoosable(settings) {
+    if (dynamicTaskbarEnabled(settings))
+        return false;
+    if (startButtonInPanel(settings))
+        return true;
+    return !isDefaultPanelWithoutDock(settings) &&
+        (!settings.get_boolean('dock-mode') || settings.get_boolean('dock-panel-mode'));
 }
 
 export function startMenuAvailable(settings) {

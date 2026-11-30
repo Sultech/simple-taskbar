@@ -7,10 +7,11 @@ import Gtk from 'gi://Gtk';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {defaultPanelWindowsEnabled} from '../shared/panelApplicationVisibility.js';
+import {watchBarLabels} from './panelLabels.js';
 import {SettingsPage} from './settingsSubpage.js';
 
 function addBarSettingsPage({
-    window, settings, connectSettings, title, tooltip, iconName, availableInWindowsXp = false,
+    window, settings, connectSettings, barTitles = null, title = barTitles[0], tooltip, iconName, availableInWindowsXp = false,
     panelAvailable = () => true, panelAvailabilityKeys = [], parentSection = null,
 }) {
     const panelLabel = _('Panel');
@@ -32,6 +33,7 @@ function addBarSettingsPage({
         margin_start: 12,
         margin_end: 12,
         margin_top: 12,
+        margin_bottom: 12,
         child: buttons,
     });
     const page = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL});
@@ -42,6 +44,8 @@ function addBarSettingsPage({
     const row = parentSection ? layout.addSubpage(section, {title, tooltip, iconName, page}) : section.header;
     if (!parentSection)
         row.tooltip_text = tooltip;
+    if (barTitles)
+        watchBarLabels(settings, connectSettings, index => layout.setSectionTitle(section, barTitles[index]));
     const dockAvailable = () => settings.get_boolean('dock-mode');
 
     for (const [button, root, label, isIncluded] of [
@@ -58,6 +62,7 @@ function addBarSettingsPage({
             root,
             isIncluded,
             extraPath: () => clamp.visible ? [label] : [],
+            keywords: barTitles ?? [],
             select: () => {
                 button.active = true;
             },
@@ -124,7 +129,7 @@ export function addAppearancePage(options) {
 export function addItemsPage(options) {
     return addBarSettingsPage({
         ...options,
-        title: _('Bar Contents'),
+        barTitles: [_('Taskbar Contents'), _('Panel Contents'), _('Dock & Panel Contents')],
         tooltip: _('Order, visibility, and spacing of items'),
         iconName: 'view-list-symbolic',
         availableInWindowsXp: true,
@@ -203,7 +208,7 @@ export function addAutoHidePage(options) {
     return addBarSettingsPage({
         ...options,
         title: _('Auto-hide and Dodge'),
-        tooltip: _('Choose when the bar hides and how it is revealed'),
+        tooltip: _('When to hide and how to reveal'),
         iconName: 'view-reveal-symbolic',
         availableInWindowsXp: true,
     });
@@ -212,9 +217,9 @@ export function addAutoHidePage(options) {
 export function addBarBehaviorPage(options) {
     return addBarSettingsPage({
         ...options,
-        title: _('Bar Behavior'),
+        barTitles: [_('Taskbar Behavior'), _('Panel Behavior'), _('Dock & Panel Behavior')],
         tooltip: _('Scroll actions, menus, notifications, and multiple monitors'),
-        iconName: 'preferences-desktop-multitasking-symbolic',
+        iconName: 'preferences-system-symbolic',
         availableInWindowsXp: true,
     });
 }

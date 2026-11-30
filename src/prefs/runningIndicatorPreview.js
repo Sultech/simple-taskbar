@@ -7,6 +7,7 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 
 import {
     MAX_RUNNING_INDICATORS,
+    RUNNING_INDICATOR_APPEARANCE_KEYS,
     runningIndicatorFillsLength,
     runningIndicatorPositionIsHorizontal,
 } from '../shared/runningIndicatorSettings.js';
@@ -100,16 +101,7 @@ export function addRunningIndicatorPreview(page, settings, connectSettings, prev
     const preview = addFeaturePreview(page, settings, connectSettings, {
         label: _('Preview of running application indicators'),
         height: 130,
-        keys: [
-            'running-indicator-position',
-            'running-indicator-style',
-            'running-indicator-size',
-            'running-indicator-full-length',
-            'custom-indicator-colors-enabled',
-            'match-icon-color',
-            'focused-indicator-color',
-            'unfocused-indicator-color',
-        ],
+        keys: RUNNING_INDICATOR_APPEARANCE_KEYS,
         setup: area => {
             lookupIcon = createPreviewIconLookup(area, connectSettings);
         },

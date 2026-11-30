@@ -22,7 +22,7 @@ import {
     PANEL_SCROLL_ACTION,
 } from '../shared/interactionActions.js';
 
-import {openPopupMenu} from '../popupMenuUtils.js';
+import {addBarSettingsAction, openPopupMenu} from '../popupMenuUtils.js';
 import {findInstalledApp, taskManagerCandidates} from '../shared/systemApps.js';
 import {panelApplicationsEnabled} from '../shared/panelApplicationVisibility.js';
 
@@ -126,7 +126,6 @@ export class PanelInteractionController {
     }
 
     _createContextMenu() {
-        const isDock = this._settings.isDock;
         const menu = new PopupMenu.PopupMenu(
             Main.layoutManager.dummyCursor,
             0.5,
@@ -174,21 +173,10 @@ export class PanelInteractionController {
             menu.connectObject('open-state-changed', syncLockItem, this);
             syncLockItem();
         }
-        const settingsLabel = () => isDock ? _('Dock Settings')
-            : usesPanelName(this._settings) ? _('Panel Settings') : _('Taskbar Settings');
-        const settingsItem = menu.addAction(
-            settingsLabel(),
-            () => {
-                this._settings.set_string(
-                    'target-prefs-page',
-                    isDock ? 'dock' : 'taskbar'
-                );
-                this._openPreferences();
-            }
-        );
+        const syncSettingsLabel = addBarSettingsAction(menu, this._settings, () => this._openPreferences());
         menu.connectObject('open-state-changed', (_menu, open) => {
             if (open)
-                settingsItem.label.text = settingsLabel();
+                syncSettingsLabel();
         }, this);
         menu.actor.hide();
         Main.uiGroup.add_child(menu.actor);

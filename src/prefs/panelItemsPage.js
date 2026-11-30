@@ -60,7 +60,7 @@ export function addPanelItemsPage({
         previewTheme,
         getItems: () => previewItems(),
     });
-    const panelGroup = addCardGroup(page, {title: _('Taskbar Items')});
+    const panelGroup = addCardGroup(page, {title: _('Buttons')});
 
     const autoSizeGroup = new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
     const panelButtonPaddingRow = addAutoSpinRow(
@@ -72,7 +72,7 @@ export function addPanelItemsPage({
                 ...PANEL_BUTTON_PADDING_KEYS,
                 'taskbar-dynamic',
             ],
-            title: _('Taskbar Button Padding'),
+            title: _('Button Padding'),
             autoLabel: _('Auto'),
             upper: 20,
             customValue: 3,
@@ -105,7 +105,7 @@ export function addPanelItemsPage({
                 'default-panel-button-corner-radius',
                 'default-gnome-panel',
             ],
-            title: _('Taskbar Buttons Corner Radius'),
+            title: _('Corner Radius'),
             autoLabel: _('Default'),
             upper: 16,
             customValue: 8,
@@ -365,13 +365,10 @@ export function addPanelItemsPage({
         panelOrderRows.set(id, controls);
     }
     bindPanelLabels(settings, connectSettings, [
-        [panelGroup.group, 'title', [_('Taskbar Items'), _('Panel Items')]],
-        [panelButtonPaddingRow, 'title', [_('Taskbar Button Padding'), _('Panel Button Padding')]],
         [panelButtonPaddingRow, 'tooltip_text', [
             _('Space between taskbar buttons. Auto uses Just Perfection’s value when it is configured, otherwise 3 px'),
             _('Space between panel buttons. Auto uses Just Perfection’s value when it is configured, otherwise 3 px'),
         ]],
-        [panelButtonCornerRadiusRow, 'title', [_('Taskbar Buttons Corner Radius'), _('Panel Buttons Corner Radius')]],
         [panelButtonCornerRadiusRow, 'tooltip_text', [
             _('Rounding of the clock, Quick Settings and other taskbar item highlights'),
             _('Rounding of the clock, Quick Settings and other panel item highlights'),

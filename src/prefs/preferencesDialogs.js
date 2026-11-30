@@ -84,6 +84,7 @@ export function addResetGroup(page, window, settings, createSettings, connectSet
     const resetRow = new Adw.ActionRow({
         title: _('Reset All Settings'),
     });
+    resetRow.add_prefix(new Gtk.Image({icon_name: 'document-revert-symbolic'}));
     bindPanelLabels(settings, connectSettings, [[resetRow, 'subtitle', [
         _('Restore defaults without changing pinned taskbar apps or Start Menu items'),
         _('Restore defaults without changing pinned apps or Start Menu items'),

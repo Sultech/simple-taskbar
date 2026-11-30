@@ -1,27 +1,16 @@
-import GObject from 'gi://GObject';
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Copyright (C) 2026 sultech
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {addIcon} from './panelShapeRows.js';
-import {addComboRow, createPreferencesDialogButton, PreferencesOptionsDialog, createSwitchRow} from './preferencesWidgets.js';
+import {addComboRow, createSwitchRow} from './preferencesWidgets.js';
 import {addSliderRow} from './sliderRow.js';
 
-const LABEL_SETTINGS = [
-    'group-apps-label-font-size',
-    'group-apps-label-font-weight',
-    'group-apps-label-max-width',
-    'group-apps-use-fixed-width',
-];
-
-export function addApplicationLabelRows(settings, connectSettings, {fontRows, widthRows, forceLabels, inline = true}) {
+export function addApplicationLabelRows(settings, connectSettings, {fontRows, widthRows, forceLabels}) {
     const addDetails = (row, description, iconName) => {
-        if (inline) {
-            row.tooltip_text = description;
-            addIcon(row, iconName);
-        } else {
-            row.subtitle = description;
-        }
-        return row;
+        row.tooltip_text = description;
+        return addIcon(row, iconName);
     };
     if (!forceLabels) {
         const hideLabels = createSwitchRow(settings, {key: 'hide-app-labels', title: _('Hide App Labels')});
@@ -57,12 +46,13 @@ export function addApplicationLabelRows(settings, connectSettings, {fontRows, wi
         subtitle: '',
         lower: 30,
         upper: 1000,
+        curve: 2,
         step: 10,
     }, connectSettings);
     addDetails(maxWidth, _('Maximum application title width in pixels'), 'object-flip-horizontal-symbolic');
 
     const fixedWidth = createSwitchRow(settings, {key: 'group-apps-use-fixed-width', title: _('Use Fixed Label Width')});
-    widthRows.add(addDetails(fixedWidth, _('Use the maximum label width for every application'), 'format-justify-fill-symbolic'));
+    widthRows.add(addDetails(fixedWidth, _('Use the maximum label width for every application'), 'simple-taskbar-fixed-width-symbolic'));
 
     if (!forceLabels) {
         const sync = () => {
@@ -73,31 +63,4 @@ export function addApplicationLabelRows(settings, connectSettings, {fontRows, wi
         connectSettings(settings, 'changed::hide-app-labels', sync);
         sync();
     }
-}
-
-const ApplicationGroupingOptionsDialog = GObject.registerClass(
-class ApplicationGroupingOptionsDialog extends PreferencesOptionsDialog {
-    constructor({settings, parent}) {
-        super({settings, parent, title: _('Application Label Options'), width: 560, height: 520});
-
-        const {addGroup, connectSettings} = this._dialogContent;
-        const fontRows = addGroup({
-            title: _('Application Labels'),
-            description: _('Customize labels on uncombined applications'),
-        });
-        const widthRows = addGroup({
-            title: _('Application Label Width'),
-            description: _('Control the width of application title labels'),
-        });
-        addApplicationLabelRows(settings, connectSettings, {fontRows, widthRows, forceLabels: true, inline: false});
-    }
-
-    _resetKeys() {
-        return LABEL_SETTINGS;
-    }
-}
-);
-
-export function createApplicationGroupingOptionsButton(settings) {
-    return createPreferencesDialogButton(settings, _('Application Label Options'), ApplicationGroupingOptionsDialog);
 }

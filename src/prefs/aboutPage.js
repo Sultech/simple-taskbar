@@ -74,6 +74,8 @@ function addHero(page, extensionPath) {
     heroBox.append(new Gtk.Label({
         label: _('A configurable taskbar, GNOME panel, and Dock for GNOME Shell'),
         css_classes: ['dim-label'],
+        wrap: true,
+        justify: Gtk.Justification.CENTER,
         margin_bottom: 4,
     }));
     heroBox.append(new Gtk.Label({

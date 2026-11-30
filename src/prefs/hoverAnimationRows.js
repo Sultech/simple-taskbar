@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
+import Adw from 'gi://Adw';
 import GLib from 'gi://GLib';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
@@ -105,28 +106,29 @@ function controlDefinitions() {
     return [
         {
             key: APP_ICON_HOVER_ANIMATION_SETTINGS.duration,
-            unit: 'ms', factor: 1, lower: 0, upper: 300, step: 1, digits: 0, integer: true,
-            title: _('Duration'),
-            tooltip: _('Animation time in milliseconds'),
+            unit: 'ms', factor: 1, lower: 0, upper: 300, step: 1, digits: 0, integer: true, format: null,
+            title: _('Animation Duration'),
+            tooltip: _('How quickly icons grow and shrink when the pointer moves over them'),
             iconName: 'preferences-system-time-symbolic',
         },
         {
             key: APP_ICON_HOVER_ANIMATION_SETTINGS.zoom,
-            unit: '%', factor: 100, lower: 10, upper: 250, step: 1, digits: 0, integer: false,
+            unit: '%', factor: 100, lower: 10, upper: 250, step: 1, digits: 0, integer: false, format: null,
             title: _('Zoom'),
             tooltip: _('Maximum icon scale as a percentage'),
             iconName: 'zoom-in-symbolic',
         },
         {
             key: APP_ICON_HOVER_ANIMATION_SETTINGS.rotation,
-            unit: '°', factor: 1, lower: -30, upper: 30, step: 1, digits: 0, integer: true,
+            unit: '°', factor: 1, lower: -30, upper: 30, step: 1, digits: 0, integer: true, format: null,
             title: _('Rotation'),
+            advanced: true,
             tooltip: _('Rotation angle in degrees'),
             iconName: 'object-rotate-right-symbolic',
         },
         {
             key: APP_ICON_HOVER_ANIMATION_SETTINGS.travel,
-            unit: '%', factor: 100, lower: -100, upper: 100, step: 1, digits: 0, integer: false,
+            unit: '%', factor: 100, lower: -100, upper: 100, step: 1, digits: 0, integer: false, format: null,
             title: _('Travel'),
             tooltip: [
                 _('Movement beyond the taskbar or Dock edge as a percentage of icon size'),
@@ -136,15 +138,17 @@ function controlDefinitions() {
         },
         {
             key: APP_ICON_HOVER_ANIMATION_SETTINGS.convexity,
-            unit: '', factor: 1, lower: 0, upper: 3, step: 0.1, digits: 1, integer: false,
+            unit: '', factor: 1, lower: 0, upper: 3, step: 0.1, digits: 1, integer: false, format: null,
             title: _('Convexity'),
+            advanced: true,
             tooltip: _('Shape of the hover curve'),
-            iconName: 'media-playlist-repeat-symbolic',
+            iconName: 'simple-taskbar-curve-symbolic',
         },
         {
             key: APP_ICON_HOVER_ANIMATION_SETTINGS.extent,
-            unit: '', factor: 1, lower: 1, upper: 10, step: 1, digits: 0, integer: true,
+            unit: '', factor: 1, lower: 1, upper: 10, step: 1, digits: 0, integer: true, format: null,
             title: _('Extent'),
+            advanced: true,
             tooltip: _('Number of icons affected by the pointer'),
             iconName: 'view-more-horizontal-symbolic',
         },
@@ -155,6 +159,10 @@ export function addHoverAnimationRows(card, settings, connectSettings) {
     const controls = [];
     let syncing = false;
     const animationType = () => settings.get_string(TYPE_KEY);
+    const advanced = new Adw.ExpanderRow({
+        title: _('Advanced Options'),
+        tooltip_text: _('Rotation, curve shape and how many neighboring icons react'),
+    });
     for (const definition of controlDefinitions()) {
         const row = createSliderRow({
             title: definition.title,
@@ -163,9 +171,14 @@ export function addHoverAnimationRows(card, settings, connectSettings) {
             step: definition.step,
             digits: definition.digits,
             unit: definition.unit,
+            format: definition.format,
         }, connectSettings);
         bindPanelLabels(settings, connectSettings, [[row, 'tooltip_text', definition.tooltip]]);
-        card.add(addIcon(row, definition.iconName));
+        addIcon(row, definition.iconName);
+        if (definition.advanced)
+            advanced.add_row(row);
+        else
+            card.add(row);
         connectSettings(row.get_adjustment(), 'value-changed', () => {
             if (syncing)
                 return;
@@ -180,6 +193,7 @@ export function addHoverAnimationRows(card, settings, connectSettings) {
         });
         controls.push({definition, row});
     }
+    card.add(addIcon(advanced, 'view-more-symbolic'));
     let shown = false;
     const sync = () => {
         const type = animationType();
@@ -192,10 +206,12 @@ export function addHoverAnimationRows(card, settings, connectSettings) {
             if (!supported)
                 continue;
             const value = type in values ? values[type] : defaults[type];
-            row.set_value(value * definition.factor);
-            row.set_mark(defaults[type] * definition.factor);
+            const toSlider = raw => raw * definition.factor;
+            row.set_value(toSlider(value));
+            row.set_mark(toSlider(defaults[type]));
         }
         syncing = false;
+        advanced.visible = controls.some(({definition, row}) => definition.advanced && row.visible);
     };
     for (const key of [TYPE_KEY, ...Object.values(APP_ICON_HOVER_ANIMATION_SETTINGS)])
         connectSettings(settings, `changed::${key}`, sync);

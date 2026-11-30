@@ -6,7 +6,7 @@ import Adw from 'gi://Adw';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {positionIsVertical} from '../shared/panelPositionUtils.js';
-import {addApplicationLabelRows} from './applicationGroupingDialog.js';
+import {addApplicationLabelRows} from './applicationLabelRows.js';
 import {addGroupingPreview} from './applicationGroupingPreview.js';
 import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addComboRow} from './preferencesWidgets.js';
@@ -20,7 +20,7 @@ function addPinnedApps(page, settings, connectSettings, dock) {
         key: 'show-pinned-app-separator',
         title: _('Show Pinned App Separator'),
         tooltip: _('Show a line between pinned and running applications'),
-        iconName: 'object-flip-horizontal-symbolic',
+        iconName: 'simple-taskbar-separator-symbolic',
     });
     const options = new Adw.ExpanderRow({
         title: _('Pinned App Options'),
@@ -94,7 +94,7 @@ export function addApplicationGroupingRows({page, groups, settings, connectSetti
     const preview = addGroupingPreview(page, settings, connectSettings, {
         getMode, canShowLabels, previewTheme, positionKey,
     });
-    const grouping = addCardGroup(page);
+    const grouping = addCardGroup(page, {title: _('Window Grouping')});
     const separateChoices = [
         {value: 'when-full', label: _('Only When Full')},
         {value: 'never', label: _('Never')},
@@ -116,8 +116,8 @@ export function addApplicationGroupingRows({page, groups, settings, connectSetti
         title: _('Label Options'),
         tooltip_text: _('Customize the titles shown beside individual windows'),
     });
-    labels.add(addIcon(labelOptions, 'format-justify-left-symbolic'));
-    const rows = {add: row => labelOptions.add_row(row)};
+    labels.add(addIcon(labelOptions, 'font-x-generic-symbolic'));
+    const rows = {add: labelRow => labelOptions.add_row(labelRow)};
     addApplicationLabelRows(settings, connectSettings, {fontRows: rows, widthRows: rows, forceLabels: defaultPanel});
 
     const syncLabels = () => {

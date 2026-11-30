@@ -9,7 +9,8 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 import {BAR_PREVIEW_BACKDROP} from './barAppearancePreview.js';
 import {bindPanelLabels, watchPanelLabels} from './panelLabels.js';
 import {roundedRectangle, setColor} from './choiceCards.js';
-import {alignSwitchColumn, createSwitchRow} from './preferencesWidgets.js';
+import {addToggleButtons, alignSwitchColumn, createSwitchRow} from './preferencesWidgets.js';
+import {trackPreviewPointer} from './featurePreview.js';
 import {addSliderRow} from './sliderRow.js';
 import {panelApplicationsEnabled} from '../shared/panelApplicationVisibility.js';
 
@@ -69,29 +70,6 @@ export function addCardGroup(page, params = {}) {
     });
     group.add(list);
     return {group, ...alignSwitchColumn(row => list.append(row), row => list.remove(row))};
-}
-
-function addToggleButtons(row, choices, onSelected) {
-    const box = new Gtk.Box({valign: Gtk.Align.CENTER, css_classes: ['linked']});
-    const buttons = new Map();
-    let first = null;
-    let syncing = false;
-    for (const {value, label} of choices) {
-        const button = new Gtk.ToggleButton({label, group: first});
-        first ??= button;
-        button.connect('toggled', () => {
-            if (!syncing && button.active)
-                onSelected(value);
-        });
-        buttons.set(value, button);
-        box.append(button);
-    }
-    row.add_suffix(box);
-    return value => {
-        syncing = true;
-        buttons.get(value).active = true;
-        syncing = false;
-    };
 }
 
 export function barPreviewShape(settings, dock) {
@@ -183,19 +161,7 @@ export function addBarPreview(page, settings, connectSettings, {dock, previewThe
         watchPanelLabels(settings, connectSettings, panel => setPreviewLabel(panel ? _('Preview of the panel') : _('Preview of the taskbar')));
     group.add(area);
     const redraw = () => area.queue_draw();
-    let pointer = null;
-    if (visibility) {
-        const motion = new Gtk.EventControllerMotion();
-        motion.connect('motion', (_controller, x, y) => {
-            pointer = {x, y};
-            redraw();
-        });
-        motion.connect('leave', () => {
-            pointer = null;
-            redraw();
-        });
-        area.add_controller(motion);
-    }
+    const currentPointer = visibility ? trackPreviewPointer(area) : () => null;
     area.set_draw_func((_area, cr, width, height) => {
         const shape = barPreviewShape(settings, dock);
         const autoHide = visibility && settings.get_boolean(visibility.autoHideKey);
@@ -214,7 +180,7 @@ export function addBarPreview(page, settings, connectSettings, {dock, previewThe
         else if (settings.get_boolean('dock-mode'))
             drawSolidBar(cr, barGeometry(settings, dockKeys, barPreviewShape(settings, true), width, height), OTHER_BAR);
         const pointerReveal = (autoHide || dodging) && (autoHide || settings.get_boolean(visibility.pointerRevealKey)) &&
-            pointerAtPreviewEdge(pointer, shape.position, width, height);
+            pointerAtPreviewEdge(currentPointer(), shape.position, width, height);
         if ((!autoHide && !dodging) || pointerReveal) {
             const bar = barGeometry(settings, keys, shape, width, height);
             previewTheme.paint(cr, bar);
@@ -251,6 +217,14 @@ export function addBarPreview(page, settings, connectSettings, {dock, previewThe
     return group;
 }
 
+function bindBarTooltip(row, settings, connectSettings, dock, [dockText, taskbarText, panelText]) {
+    if (dock)
+        row.tooltip_text = dockText;
+    else
+        bindPanelLabels(settings, connectSettings, [[row, 'tooltip_text', [taskbarText, panelText]]]);
+    return row;
+}
+
 export function addBarLayoutRows(page, settings, connectSettings, {dock, setPosition, previewTheme}) {
     const keys = shapeKeys(dock);
     const isDynamic = () => keys.isDynamic(settings);
@@ -259,8 +233,12 @@ export function addBarLayoutRows(page, settings, connectSettings, {dock, setPosi
 
     const positionRow = addIcon(new Adw.ActionRow({
         title: _('Position'),
-        subtitle: _('Screen edge'),
     }), 'preferences-desktop-display-symbolic');
+    bindBarTooltip(positionRow, settings, connectSettings, dock, [
+        _('Screen edge the Dock sits on'),
+        _('Screen edge the taskbar sits on'),
+        _('Screen edge the panel sits on'),
+    ]);
     const edgeLabels = {top: _('Top'), bottom: _('Bottom'), left: _('Left'), right: _('Right')};
     const setPositionActive = addToggleButtons(positionRow,
         EDGES.map(edge => ({value: edge, label: edgeLabels[edge]})), setPosition);
@@ -268,7 +246,7 @@ export function addBarLayoutRows(page, settings, connectSettings, {dock, setPosi
 
     const shapeRow = addIcon(new Adw.ActionRow({
         title: _('Shape'),
-        subtitle: _('Full width or only as long as needed'),
+        tooltip_text: _('Full width or only as long as needed'),
     }), 'zoom-fit-best-symbolic');
     const setShapeActive = addToggleButtons(shapeRow, [
         {value: false, label: _('Full Width')},
@@ -278,16 +256,12 @@ export function addBarLayoutRows(page, settings, connectSettings, {dock, setPosi
 
     const floatingRow = addIcon(new Adw.SwitchRow({
         title: _('Floating'),
-        subtitle: dock
-            ? _('Leave a gap between the Dock and the screen edge')
-            : _('Leave a gap between the taskbar and the screen edge'),
     }), 'view-restore-symbolic');
-    if (!dock) {
-        bindPanelLabels(settings, connectSettings, [[floatingRow, 'subtitle', [
-            _('Leave a gap between the taskbar and the screen edge'),
-            _('Leave a gap between the panel and the screen edge'),
-        ]]]);
-    }
+    bindBarTooltip(floatingRow, settings, connectSettings, dock, [
+        _('Leave a gap between the Dock and the screen edge'),
+        _('Leave a gap between the taskbar and the screen edge'),
+        _('Leave a gap between the panel and the screen edge'),
+    ]);
     let syncingFloating = false;
     floatingRow.connect('notify::active', () => {
         if (!syncingFloating)
@@ -315,29 +289,53 @@ export function addShapeSizeRows(page, size, settings, connectSettings, {dock, h
     const {prefix} = keys;
     const isDynamic = () => keys.isDynamic(settings);
     const isFloating = () => settings.get_boolean(keys.floatingKey(isDynamic()));
-    const slider = (key, title, iconName, lower, upper, unit = 'px') => addIcon(addSliderRow(size, settings, {
+    const slider = (key, title, iconName, lower, upper, tooltips, unit = 'px') => bindBarTooltip(addIcon(addSliderRow(size, settings, {
         key,
         title,
         subtitle: '',
         unit,
         lower,
         upper,
-    }, connectSettings), iconName);
+    }, connectSettings), iconName), settings, connectSettings, dock, tooltips);
 
     const maxLengthRow = slider(`${prefix}-max-length`,
         dock ? _('Maximum Dock Length') : _('Maximum Taskbar Length'),
-        'object-flip-horizontal-symbolic', 1, 90, '%');
+        'object-flip-horizontal-symbolic', 1, 90, [
+            _('Limit the Dock to this percentage of the monitor length'),
+            _('Limit the taskbar to this percentage of the monitor length'),
+            _('Limit the panel to this percentage of the monitor length'),
+        ], '%');
     if (!dock)
         bindPanelLabels(settings, connectSettings, [[maxLengthRow, 'title', [_('Maximum Taskbar Length'), _('Maximum Panel Length')]]]);
-    const floatingGapRow = slider(`${prefix}-floating-gap`, _('Floating Gap'), 'go-top-symbolic', 1, 32);
+    const floatingGapRow = slider(`${prefix}-floating-gap`, _('Floating Gap'), 'go-top-symbolic', 1, 32, [
+        _('Distance between the floating Dock and the screen edge'),
+        _('Distance between the floating taskbar and the screen edge'),
+        _('Distance between the floating panel and the screen edge'),
+    ]);
     const cornerRadiusRow = slider(`${prefix}-corner-radius`,
-        dock ? _('Dock Corner Radius') : _('Corner Radius'), 'selection-mode-symbolic', 0, 64);
+        dock ? _('Dock Corner Radius') : _('Corner Radius'), 'simple-taskbar-corner-radius-symbolic', 0, 64, [
+            _('Round the corners of the floating or fit-to-contents Dock'),
+            _('Round the corners of the floating or fit-to-contents taskbar'),
+            _('Round the corners of the floating or fit-to-contents panel'),
+        ]);
     const sidePaddingRow = slider(`${prefix}-side-padding`, _('Side Padding'),
-        'simple-taskbar-side-padding-symbolic', 0, 64);
+        'simple-taskbar-side-padding-symbolic', 0, 64, [
+            _('Space inside both ends of the Dock'),
+            _('Space inside both ends of the taskbar'),
+            _('Space inside both ends of the panel'),
+        ]);
     const fullWidthSidePaddingRow = slider(`${prefix}-full-width-side-padding`, _('Side Padding'),
-        'simple-taskbar-side-padding-symbolic', 0, 64);
+        'simple-taskbar-side-padding-symbolic', 0, 64, [
+            _('Space inside both ends of the full-width Dock'),
+            _('Space inside both ends of the full-width taskbar'),
+            _('Space inside both ends of the full-width panel'),
+        ]);
     const highlightEdgeGapRow = slider(`${prefix}-highlight-edge-gap`, _('Highlight Edge Gap'),
-        'view-fullscreen-symbolic', 0, 16);
+        'view-fullscreen-symbolic', 0, 16, [
+            _('Space between the highlight and the edges of the Dock'),
+            _('Space between the highlight and the edges of the taskbar'),
+            _('Space between the highlight and the edges of the panel'),
+        ]);
 
     const maximized = addCardGroup(page, {title: _('When a Window Is Maximized')});
     const snapKey = `${prefix}-floating-snap-to-edge`;
@@ -353,6 +351,11 @@ export function addShapeSizeRows(page, size, settings, connectSettings, {dock, h
         lower: 0,
         upper: 32,
     }, connectSettings), 'window-restore-symbolic');
+    bindBarTooltip(windowGapRow, settings, connectSettings, dock, [
+        _('Distance between maximized windows and the floating Dock'),
+        _('Distance between maximized windows and the floating taskbar'),
+        _('Distance between maximized windows and the floating panel'),
+    ]);
 
     const sync = () => {
         const dynamic = isDynamic();
@@ -368,8 +371,8 @@ export function addShapeSizeRows(page, size, settings, connectSettings, {dock, h
         const windowsAllowed = !settings.get_boolean(keys.autoHideKey) &&
             !settings.get_boolean(keys.dodgeKey);
         snapRow.sensitive = windowsAllowed;
-        snapRow.subtitle = windowsAllowed
-            ? ''
+        snapRow.tooltip_text = windowsAllowed
+            ? _('Close the floating gap for maximized windows; full-length bars also expand to the screen edge')
             : _('Unavailable while auto-hide or dodge windows is enabled');
         windowGapRow.visible = !settings.get_boolean(snapKey);
         windowGapRow.sensitive = windowsAllowed;

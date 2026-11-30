@@ -9,7 +9,6 @@ import Gtk from 'gi://Gtk';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {panelApplicationSettings} from '../shared/defaultPanelWindowSettings.js';
-import {isDefaultPanelWithoutDock} from '../shared/panelModeProfiles.js';
 import {
     START_BUTTON_LOCATION_KEY,
     dynamicTaskbarEnabled,
@@ -25,7 +24,7 @@ import {bindPanelLabels} from './panelLabels.js';
 import {axisPanelPositions} from './panelPositionChoices.js';
 import {activePanelPosition} from '../shared/panelPositionUtils.js';
 import {SettingsSubpage} from './settingsSubpage.js';
-import {startButtonPlaced} from '../shared/startButtonLocation.js';
+import {startButtonPlaced, startButtonPositionChoosable} from '../shared/startButtonLocation.js';
 import {
     addComboRow,
     createBooleanChoiceRow,
@@ -156,16 +155,12 @@ function addStartButtonRows({window, settings, connectSettings, page, topCard, e
         key: 'show-start-button-separator',
         title: _('Show Separator'),
         tooltip: _('Show a line between the Start button and applications'),
-        iconName: 'object-flip-horizontal-symbolic',
+        iconName: 'simple-taskbar-separator-symbolic',
     });
 
     const syncStartButtonRows = () => {
-        const defaultPanel = isDefaultPanelWithoutDock(settings);
         const windowsXpTheme = settings.get_boolean('windows-xp-theme-enabled');
         const dockMode = settings.get_boolean('dock-mode');
-        const dockPanelMode = settings.get_boolean('dock-panel-mode');
-        const inPanel = startButtonInPanel(settings);
-        const dynamic = dynamicTaskbarEnabled(settings);
         const position = effectiveStartButtonPosition(settings);
         const enabled = windowsStartMenuSwitch.active || gnomeStartButtonVisibleSwitch.active;
         const shown = enabled && startButtonPlaced(settings);
@@ -178,11 +173,10 @@ function addStartButtonRows({window, settings, connectSettings, page, topCard, e
             ? _('Place the Start button in the Dock or in the panel')
             : _('The Dock is off, so the Start button is hidden unless it is in the panel');
 
-        followAppAlignmentSwitch.visible = (inPanel || !defaultPanel) && !dynamic;
-        startPositionRow.visible = !dynamic && !followAppAlignmentSwitch.active &&
-            (inPanel || (!defaultPanel && (!dockMode || dockPanelMode)));
-        startButtonPaddingRow.visible = (position === 'left' || position === 'right') &&
-            (inPanel || (!defaultPanel && (!dockMode || dockPanelMode)));
+        const positionChoosable = startButtonPositionChoosable(settings);
+        followAppAlignmentSwitch.visible = positionChoosable;
+        startPositionRow.visible = positionChoosable && !followAppAlignmentSwitch.active;
+        startButtonPaddingRow.visible = positionChoosable && (position === 'left' || position === 'right');
         alignmentCard.group.sensitive = !windowsXpTheme;
         appearanceCard.group.sensitive = !windowsXpTheme;
         alignmentCard.group.visible = shown && [followAppAlignmentSwitch, startPositionRow, startButtonPaddingRow].some(row => row.visible);
@@ -461,7 +455,7 @@ export function addStartMenuPage({
     });
 
     const preview = addStartMenuPreview(menuOptionsSubpage, settings, connectSettings);
-    const optionsCard = addCardGroup(menuOptionsSubpage);
+    const optionsCard = addCardGroup(menuOptionsSubpage, {title: _('Menu Content')});
     addStartMenuOptionRows({
         settings,
         connectSettings,
@@ -480,7 +474,7 @@ export function addStartMenuPage({
         blurMyShellPopupBlurEnabled,
     });
 
-    const keyboardCard = addCardGroup(keyboardSubpage);
+    const keyboardCard = addCardGroup(keyboardSubpage, {title: _('Shortcuts')});
     addStartMenuKeybindingRows({
         window,
         settings,

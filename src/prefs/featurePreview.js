@@ -44,26 +44,14 @@ export function addFeaturePreview(page, settings, connectSettings, {
     area.update_property([Gtk.AccessibleProperty.LABEL], [label]);
     group.add(area);
     setup(area);
-    let pointer = null;
-    if (trackPointer) {
-        const motion = new Gtk.EventControllerMotion();
-        motion.connect('motion', (_controller, x, y) => {
-            pointer = {x, y};
-            area.queue_draw();
-        });
-        motion.connect('leave', () => {
-            pointer = null;
-            area.queue_draw();
-        });
-        area.add_controller(motion);
-    }
+    const pointer = trackPointer ? trackPreviewPointer(area) : () => null;
     area.set_draw_func((_area, cr, width, height) => {
         roundedRectangle(cr, 0, 0, width, height, 12);
         setColor(cr, BAR_PREVIEW_BACKDROP);
         cr.fill();
         const screenHeight = height - 16 - bottomMargin;
         const screenWidth = Math.min(width - 32, screenHeight * 1.9);
-        draw(cr, {x: (width - screenWidth) / 2, y: 16, width: screenWidth, height: screenHeight}, width, height, pointer);
+        draw(cr, {x: (width - screenWidth) / 2, y: 16, width: screenWidth, height: screenHeight}, width, height, pointer());
         cr.$dispose();
     });
     for (const key of keys)

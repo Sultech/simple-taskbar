@@ -2,7 +2,7 @@
 // Copyright (C) 2026 sultech
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
-import {bindPanelLabels, panelLabel, watchPanelLabels} from './panelLabels.js';
+import {bindBarLabels, bindPanelLabels, panelLabel, watchPanelLabels} from './panelLabels.js';
 import {addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addToggleChoiceRow} from './preferencesWidgets.js';
 
@@ -10,12 +10,14 @@ export function addStartMenuAppearanceRows({settings, connectSettings, card,
     blurMyShellPanelBlurEnabled, blurMyShellPopupBlurEnabled}) {
     const followPanelThemeSwitch = addCardSwitch(card, settings, {
         key: 'start-menu-follow-panel-theme',
-        title: _('Follow Taskbar/Dock Theme'),
+        title: _('Match Taskbar Theme'),
         tooltip: '',
         iconName: 'preferences-color-symbolic',
     });
+    bindBarLabels(settings, connectSettings, [
+        [followPanelThemeSwitch, 'title', [_('Match Taskbar Theme'), _('Match Panel Theme'), _('Match Dock Theme')]],
+    ]);
     bindPanelLabels(settings, connectSettings, [
-        [followPanelThemeSwitch, 'title', [_('Follow Taskbar/Dock Theme'), _('Follow Panel/Dock Theme')]],
         [followPanelThemeSwitch, 'tooltip_text', [
             _('Use the taskbar or Dock’s effective light or dark appearance'),
             _('Use the panel or Dock’s effective light or dark appearance'),
@@ -45,12 +47,12 @@ export function addStartMenuAppearanceRows({settings, connectSettings, card,
     ];
     const followPanelTransparencySwitch = addCardSwitch(card, settings, {
         key: 'start-menu-follow-panel-transparency',
-        title: _('Follow Taskbar Transparency'),
+        title: _('Match Taskbar Transparency'),
         tooltip: panelLabel(settings, followPanelTransparencyTooltip),
         iconName: 'simple-taskbar-transparency-symbolic',
     });
     bindPanelLabels(settings, connectSettings, [
-        [followPanelTransparencySwitch, 'title', [_('Follow Taskbar Transparency'), _('Follow Panel Transparency')]],
+        [followPanelTransparencySwitch, 'title', [_('Match Taskbar Transparency'), _('Match Panel Transparency')]],
     ]);
     const updateStartMenuTransparencyRow = () => {
         const panelBlur = blurMyShellPanelBlurEnabled();

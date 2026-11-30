@@ -5,7 +5,7 @@ src/overflow/applicationOverflowItemController.js
 prefs.js
 src/prefs/aboutPage.js
 src/prefs/applicationActionRows.js
-src/prefs/applicationGroupingDialog.js
+src/prefs/applicationLabelRows.js
 src/prefs/applicationGroupingPreview.js
 src/prefs/applicationGroupingRows.js
 src/prefs/hoverAnimationRows.js

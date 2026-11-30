@@ -58,6 +58,7 @@ export function createProgressBarRow(settings, connectSettings) {
         lower: 1,
         upper: 8,
     }, connectSettings);
+    thicknessRow.tooltip_text = _('Fill thickness of the progress bar in pixels');
     addIcon(thicknessRow, 'object-flip-vertical-symbolic');
     const sync = () => {
         colorRow.visible = !settings.get_boolean(PROGRESS_BAR_SETTINGS.followIndicatorColors);
