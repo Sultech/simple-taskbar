@@ -24,7 +24,7 @@ import {
 } from '../shared/panelModeProfiles.js';
 import {alternativePanelPosition} from '../shared/panelPositionUtils.js';
 import {addSliderRow} from './sliderRow.js';
-import {addBarLayoutRows, addBarPreview, addCardGroup, addIcon, addShapeSizeRows} from './panelShapeRows.js';
+import {addBarAxisIcon, addBarLayoutRows, addBarPreview, addCardGroup, addIcon, addShapeSizeRows} from './panelShapeRows.js';
 
 const DOCK_PANEL_HEIGHT_KEY = 'dock-panel-height';
 const DOCK_PANEL_HEIGHT_FOLLOW_KEY = 'dock-panel-height-follow-icon-size';
@@ -108,7 +108,7 @@ export function addDockAppearanceGroup({
         connectSettings
     );
     bindThicknessLowerBound(settings, connectSettings, dockPanelHeightRow);
-    addIcon(dockPanelHeightRow, 'object-flip-vertical-symbolic');
+    addBarAxisIcon(dockPanelHeightRow, settings, connectSettings, 'dock-position', ['object-flip-vertical-symbolic', 'object-flip-horizontal-symbolic']);
     dockPanelHeightRow.tooltip_text = _('Oversized icons shrink automatically when the Dock is made thinner');
     dockPanelHeightFollowSwitch.tooltip_text = _('Keep the Dock only as thick as its icons need');
     barLayout.size.add(addIcon(dockPanelHeightFollowSwitch, 'zoom-fit-best-symbolic'));

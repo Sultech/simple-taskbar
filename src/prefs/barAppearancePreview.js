@@ -93,6 +93,7 @@ export function createBarPreviewTheme(settings, connectSettings, {dock, blurActi
     const getBoolean = key => settings.get_boolean(prefix + key);
     const getString = key => settings.get_string(prefix + key);
     const redraws = [];
+    let getItems = () => null;
     const refresh = () => {
         for (const redraw of redraws)
             redraw();
@@ -130,5 +131,9 @@ export function createBarPreviewTheme(settings, connectSettings, {dock, blurActi
             connectSettings(settings, 'changed::' + key, refresh);
     }
     connectSettings(style, 'notify::dark', refresh);
-    return {paint, isLight, refresh, watch: redraw => redraws.push(redraw)};
+    const setItems = getter => {
+        getItems = getter;
+        refresh();
+    };
+    return {paint, isLight, refresh, items: () => getItems(), setItems, watch: redraw => redraws.push(redraw)};
 }

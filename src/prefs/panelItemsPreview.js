@@ -8,7 +8,7 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 
 import {roundedRectangle, setColor} from './choiceCards.js';
 import {addFeaturePreview} from './featurePreview.js';
-import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon} from './previewIcons.js';
+import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon, snapToPixel} from './previewIcons.js';
 
 const BAR_HEIGHT = 40;
 const ICON = 22;
@@ -26,7 +26,7 @@ function textLayout(cr, text) {
 function paintText(cr, layout, x, middle, color) {
     const [, height] = layout.get_pixel_size();
     setColor(cr, color);
-    cr.moveTo(x, middle - height / 2);
+    cr.moveTo(...snapToPixel(cr, x, middle - height / 2));
     PangoCairo.show_layout(cr, layout);
 }
 
@@ -95,16 +95,22 @@ function itemPainters(cr, {color, lookupIcon, focusedLabel, clockLabel}) {
     };
 }
 
-function drawGroup(cr, painters, ids, start, middle) {
-    let x = start;
-    for (const id of ids) {
-        painters[id].paint(x, middle);
-        x += painters[id].width + ITEM_GAP;
+export function drawItemGroups(glyphs, items, {start = 0, length, edge, gap, centered = false}, paint) {
+    const groupWidth = ids => ids.reduce((total, id) => total + glyphs[id].width, 0) + Math.max(0, ids.length - 1) * gap;
+    const drawGroup = (ids, x) => {
+        for (const id of ids) {
+            paint(id, x);
+            x += glyphs[id].width + gap;
+        }
+    };
+    if (centered) {
+        const row = [...items.left, ...items.center, ...items.right];
+        drawGroup(row, start + (length - groupWidth(row)) / 2);
+        return;
     }
-}
-
-function groupWidth(painters, ids) {
-    return ids.reduce((total, id) => total + painters[id].width, 0) + Math.max(0, ids.length - 1) * ITEM_GAP;
+    drawGroup(items.left, start + edge);
+    drawGroup(items.center, start + (length - groupWidth(items.center)) / 2);
+    drawGroup(items.right, start + length - edge - groupWidth(items.right));
 }
 
 export function addPanelItemsPreview(page, settings, connectSettings, {previewTheme, getItems}) {
@@ -128,9 +134,8 @@ export function addPanelItemsPreview(page, settings, connectSettings, {previewTh
             const painters = itemPainters(cr, {color, lookupIcon, focusedLabel, clockLabel});
             const items = getItems();
             const middle = bar.y + BAR_HEIGHT / 2;
-            drawGroup(cr, painters, items.left, bar.x + EDGE, middle);
-            drawGroup(cr, painters, items.center, bar.x + (bar.width - groupWidth(painters, items.center)) / 2, middle);
-            drawGroup(cr, painters, items.right, bar.x + bar.width - EDGE - groupWidth(painters, items.right), middle);
+            drawItemGroups(painters, items, {start: bar.x, length: bar.width, edge: EDGE, gap: ITEM_GAP},
+                (id, x) => painters[id].paint(x, middle));
         },
     });
     previewTheme.watch(preview.redraw);

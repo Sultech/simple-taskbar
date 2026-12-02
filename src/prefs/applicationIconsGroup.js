@@ -188,8 +188,9 @@ function addIndicatorControls({
     settings,
     connectSettings,
     previewTheme,
+    dock,
 }) {
-    const preview = addRunningIndicatorPreview(page, settings, connectSettings, previewTheme);
+    const preview = addRunningIndicatorPreview(page, settings, connectSettings, previewTheme, dock);
     const styleLabels = {
         rounded: _('Rounded'),
         dots: _('Dots'),
@@ -424,6 +425,7 @@ function addApplicationSections({
         settings,
         connectSettings,
         previewTheme,
+        dock: positionKey === 'dock-position',
     });
     const setVisible = visible => {
         for (const group of groups)

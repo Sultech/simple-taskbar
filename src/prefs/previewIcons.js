@@ -56,7 +56,7 @@ export function createPreviewIconLookup(area, connectSettings) {
     };
 
     return (app, displayedSize) => {
-        const size = Math.ceil(displayedSize);
+        const size = Math.round(displayedSize);
         const scale = area.scale_factor;
         const direction = area.get_direction();
         const cached = images.get(app);
@@ -73,10 +73,20 @@ export function createPreviewIconLookup(area, connectSettings) {
     };
 }
 
+export function snapToPixel(cr, x, y) {
+    const [deviceX, deviceY] = cr.userToDevice(x, y);
+    return cr.deviceToUser(Math.round(deviceX), Math.round(deviceY));
+}
+
 export function paintPreviewIcon(cr, image, {x, y, size}) {
     cr.save();
-    cr.translate(x, y);
-    cr.scale(size / image.size, size / image.size);
+    if (Math.abs(size - image.size) <= 0.5) {
+        const offset = (size - image.size) / 2;
+        cr.translate(...snapToPixel(cr, x + offset, y + offset));
+    } else {
+        cr.translate(x, y);
+        cr.scale(size / image.size, size / image.size);
+    }
     image.node.draw(cr);
     cr.restore();
 }

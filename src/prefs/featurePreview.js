@@ -7,6 +7,7 @@ import PangoCairo from 'gi://PangoCairo';
 
 import {BAR_PREVIEW_BACKDROP} from './barAppearancePreview.js';
 import {roundedRectangle, setColor} from './choiceCards.js';
+import {snapToPixel} from './previewIcons.js';
 
 export const PREVIEW_OVERLAY = [0.05, 0.05, 0.06];
 export const PREVIEW_SELECTED = [0.21, 0.52, 0.89];
@@ -106,6 +107,6 @@ export function drawPreviewText(cr, text, x, y, {size = 8, color = WHITE, alpha 
     const layout = createTextLayout(cr, text, size, bold);
     const [, logical] = layout.get_pixel_extents();
     setColor(cr, color, alpha);
-    cr.moveTo(x, y - logical.height / 2);
+    cr.moveTo(...snapToPixel(cr, x, y - logical.height / 2));
     PangoCairo.show_layout(cr, layout);
 }

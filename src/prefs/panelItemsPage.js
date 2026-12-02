@@ -56,7 +56,7 @@ export function addPanelItemsPage({
     followAppAlignmentSwitch,
     previewTheme,
 }) {
-    const preview = addPanelItemsPreview(page, settings, connectSettings, {
+    addPanelItemsPreview(page, settings, connectSettings, {
         previewTheme,
         getItems: () => previewItems(),
     });
@@ -515,6 +515,7 @@ export function addPanelItemsPage({
         }
         return items;
     };
+    previewTheme.setItems(previewItems);
     const syncPanelItemOrder = () => {
         const positionOrders = syncItemOrderRows(settings, {
             key: 'panel-item-order',
@@ -524,7 +525,7 @@ export function addPanelItemsPage({
             getPosition: getPanelItemPosition,
             syncPosition: (controls, position) => controls.syncPosition(position),
         });
-        preview.redraw();
+        previewTheme.refresh();
         if (!positionOrders)
             return;
 
@@ -621,7 +622,7 @@ export function addPanelItemsPage({
         rows('tray-overflow').setPositionLocked(windowsXpTheme);
         rows('show-desktop').setPositionLocked(windowsXpTheme);
         syncShowDesktopOptionsButton();
-        preview.redraw();
+        previewTheme.refresh();
     };
     connectSettings(settings, 'changed::taskbar-dynamic', () => {
         syncPanelPositionSensitivity();

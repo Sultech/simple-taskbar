@@ -7,6 +7,7 @@ import PangoCairo from 'gi://PangoCairo';
 
 import {NOTIFICATION_BADGE_POSITION, NOTIFICATION_BADGE_SETTINGS, PROGRESS_BAR_SETTINGS} from '../shared/iconOverlaySettings.js';
 import {roundedRectangle, setColor} from './choiceCards.js';
+import {snapToPixel} from './previewIcons.js';
 
 const THEME_PROGRESS_COLOR = '#3584e4';
 const BADGE_COLOR = [224 / 255, 27 / 255, 36 / 255];
@@ -74,6 +75,6 @@ export function paintNotificationBadge(cr, settings, {x, y, size}, scale) {
     layout.set_text('3', -1);
     const [width, height] = layout.get_pixel_size();
     setColor(cr, WHITE);
-    cr.moveTo(badgeX + (diameter - width) / 2, badgeY + (diameter - height) / 2);
+    cr.moveTo(...snapToPixel(cr, badgeX + (diameter - width) / 2, badgeY + (diameter - height) / 2));
     PangoCairo.show_layout(cr, layout);
 }

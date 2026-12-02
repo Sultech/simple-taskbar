@@ -8,7 +8,7 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 
 import {roundedRectangle, setColor} from './choiceCards.js';
 import {addFeaturePreview, drawPreviewText} from './featurePreview.js';
-import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon} from './previewIcons.js';
+import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon, snapToPixel} from './previewIcons.js';
 
 const OTHER_APPS = [PREVIEW_APP_ICONS.files, PREVIEW_APP_ICONS.mail, PREVIEW_APP_ICONS.settings];
 const CROWDED_APPS = [...OTHER_APPS, PREVIEW_APP_ICONS.calculator, PREVIEW_APP_ICONS.browser, PREVIEW_APP_ICONS.software];
@@ -106,7 +106,7 @@ function drawWindowItems(cr, bar, {titles, combined, crowded, light, labelStyle,
         drawIcon(cr, lookupIcon(app, iconSize), iconX, iconY, iconSize, stacked, light);
         if (label) {
             setColor(cr, detail);
-            cr.moveTo(itemX + iconSize + labelGap, middle - label.height / 2);
+            cr.moveTo(...snapToPixel(cr, itemX + iconSize + labelGap, middle - label.height / 2));
             PangoCairo.show_layout(cr, label.layout);
         }
         itemX += width + spacing;

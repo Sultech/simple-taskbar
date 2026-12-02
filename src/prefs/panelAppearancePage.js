@@ -23,7 +23,7 @@ import {
 import {createPanelThicknessSizing} from './panelThicknessSizing.js';
 import {addSliderRow} from './sliderRow.js';
 import {bindPanelLabels} from './panelLabels.js';
-import {addBarLayoutRows, addBarPreview, addCardGroup, addIcon, addShapeSizeRows} from './panelShapeRows.js';
+import {addBarAxisIcon, addBarLayoutRows, addBarPreview, addCardGroup, addIcon, addShapeSizeRows} from './panelShapeRows.js';
 
 const PANEL_HEIGHT_FOLLOW_KEY = 'panel-height-follow-icon-size';
 
@@ -86,7 +86,7 @@ export function addPanelAppearancePage({
             _('Keep the panel only as thick as its icons need'),
         ]],
     ]);
-    addIcon(panelHeightRow, 'object-flip-vertical-symbolic');
+    addBarAxisIcon(panelHeightRow, settings, connectSettings, 'panel-position', ['object-flip-vertical-symbolic', 'object-flip-horizontal-symbolic']);
     barLayout.size.add(addIcon(panelHeightFollowSwitch, 'zoom-fit-best-symbolic'));
     const maximizedGroup = addShapeSizeRows(sizePage, barLayout.size, settings, connectSettings, {
         dock: false,

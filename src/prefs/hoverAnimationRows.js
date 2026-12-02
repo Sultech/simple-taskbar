@@ -19,6 +19,8 @@ const PREVIEW_ICON = 36;
 const PREVIEW_GAP = 10;
 const PREVIEW_BAR = 56;
 const DEMO_ICON = 2;
+const PREVIEW_BOTTOM_MARGIN = 14;
+const PREVIEW_EDGE = 6;
 const NEUTRAL_PROFILE = {duration: 0, rotation: 0, travel: 0, zoom: 1, convexity: 1, extent: 1};
 
 function animationProfile(settings, type) {
@@ -52,6 +54,18 @@ function hoverLevels(type, profile, centers, cursor) {
     });
 }
 
+function animationFootprint(type, profile, centers) {
+    const magnify = type === APP_ICON_HOVER_ANIMATION.MAGNIFY;
+    const growth = magnify
+        ? Math.max(...centers.map(cursor => hoverLevels(type, profile, centers, cursor)
+            .reduce((total, level) => total + PREVIEW_ICON * (profile.zoom - 1) * level, 0)))
+        : 0;
+    const restBottom = (PREVIEW_BAR + PREVIEW_ICON) / 2;
+    const top = restBottom - PREVIEW_ICON * Math.max(0, profile.travel) - PREVIEW_ICON * Math.max(1, profile.zoom);
+    const bottom = restBottom - PREVIEW_ICON * Math.min(0, profile.travel);
+    return {growth, above: Math.max(0, -top), below: Math.max(0, bottom - PREVIEW_BAR)};
+}
+
 export function addHoverAnimationPreview(page, settings, connectSettings, previewTheme) {
     let lookupIcon;
     const preview = addFeaturePreview(page, settings, connectSettings, {
@@ -62,22 +76,33 @@ export function addHoverAnimationPreview(page, settings, connectSettings, previe
         setup: area => {
             lookupIcon = createPreviewIconLookup(area, connectSettings);
         },
-        draw: (cr, _screen, width, height, pointer) => {
+        draw: (cr, _screen, areaWidth, areaHeight, areaPointer) => {
             const type = settings.get_string(TYPE_KEY);
             const profile = animationProfile(settings, type);
             const barLength = PREVIEW_APPS.length * (PREVIEW_ICON + PREVIEW_GAP) + PREVIEW_GAP;
-            const bar = {
-                x: (width - barLength) / 2, y: height - PREVIEW_BAR - 14, width: barLength, height: PREVIEW_BAR,
-                radius: 12, horizontal: true, position: 'bottom', floating: true, dynamic: false,
-            };
-            previewTheme.paint(cr, bar);
-            const centers = PREVIEW_APPS.map((_app, index) =>
-                bar.x + PREVIEW_GAP + index * (PREVIEW_ICON + PREVIEW_GAP) + PREVIEW_ICON / 2);
+            const restCenters = PREVIEW_APPS.map((_app, index) =>
+                PREVIEW_GAP + index * (PREVIEW_ICON + PREVIEW_GAP) + PREVIEW_ICON / 2);
+            const footprint = animationFootprint(type, profile, restCenters);
+            const bottomMargin = Math.max(PREVIEW_BOTTOM_MARGIN, footprint.below + PREVIEW_EDGE);
+            const fit = Math.min(1,
+                areaWidth / (barLength + footprint.growth + 2 * PREVIEW_EDGE),
+                areaHeight / (footprint.above + PREVIEW_EDGE + PREVIEW_BAR + bottomMargin));
+            const width = areaWidth / fit;
+            const height = areaHeight / fit;
+            const pointer = areaPointer ? {x: areaPointer.x / fit, y: areaPointer.y / fit} : null;
+            cr.scale(fit, fit);
+            const restX = (width - barLength) / 2;
+            const centers = restCenters.map(center => restX + center);
             const cursor = pointer ? pointer.x : centers[DEMO_ICON];
             const levels = hoverLevels(type, profile, centers, cursor);
             const magnify = type === APP_ICON_HOVER_ANIMATION.MAGNIFY;
             const growth = levels.map(level => magnify ? PREVIEW_ICON * (profile.zoom - 1) * level : 0);
             const totalGrowth = growth.reduce((total, value) => total + value, 0);
+            const bar = {
+                x: restX - totalGrowth / 2, y: height - PREVIEW_BAR - bottomMargin, width: barLength + totalGrowth, height: PREVIEW_BAR,
+                radius: 12, horizontal: true, position: 'bottom', floating: true, dynamic: false,
+            };
+            previewTheme.paint(cr, bar);
             let shift = -totalGrowth / 2;
             const middle = (PREVIEW_APPS.length - 1) / 2;
             const imageSize = Math.ceil(PREVIEW_ICON * Math.max(1, profile.zoom));

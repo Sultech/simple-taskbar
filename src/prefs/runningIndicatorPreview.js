@@ -14,12 +14,18 @@ import {
 import {roundedRectangle, setColor} from './choiceCards.js';
 import {addFeaturePreview} from './featurePreview.js';
 import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon, sampleIconColor} from './previewIcons.js';
+import {
+    iconEdgeReserve,
+    taskbarGlassCrossRect,
+    taskbarIconButtonWidth,
+} from '../shared/panelSizing.js';
+import {previewBarThickness} from './barAppearancePreview.js';
 
 const PREVIEW_APPS = [PREVIEW_APP_ICONS.editor, PREVIEW_APP_ICONS.files, PREVIEW_APP_ICONS.mail];
 const WINDOW_COUNTS = [1, 3, 2];
 const PREVIEW_ICON = 44;
 const PREVIEW_GAP = 22;
-const PREVIEW_SCALE = 2;
+const PREVIEW_MARGIN = 12;
 
 function fillMark(cr, horizontal, origin, along, length, size, color, radius = 0) {
     const [x, y] = horizontal ? [origin.x + along, origin.y] : [origin.x, origin.y + along];
@@ -86,49 +92,71 @@ function indicatorColors(settings, images) {
     });
 }
 
-function indicatorPlacement(position, icon, bar, length, size) {
-    const horizontal = runningIndicatorPositionIsHorizontal(position);
-    if (horizontal) {
-        const y = position === 'top' ? bar.y + 5 : bar.y + bar.height - 5 - size;
-        return {horizontal, origin: {x: icon.x + (icon.size - length) / 2, y}};
-    }
-    const x = position === 'left' ? icon.x - 6 - size : icon.x + icon.size + 6;
-    return {horizontal, origin: {x, y: icon.y + (icon.size - length) / 2}};
+function realIconSize(settings, dock) {
+    const iconSize = settings.get_int('icon-size');
+    return Math.min(iconSize, previewBarThickness(settings, dock, iconSize) - iconEdgeReserve(settings));
 }
 
-export function addRunningIndicatorPreview(page, settings, connectSettings, previewTheme) {
+function highlightBox(settings, dock, iconSize, scale) {
+    const [, extent] = taskbarGlassCrossRect(settings, previewBarThickness(settings, dock, iconSize), iconSize);
+    return {cross: extent * scale, along: taskbarIconButtonWidth(iconSize) * scale};
+}
+
+function indicatorPlacement(position, icon, box, length, size) {
+    const horizontal = runningIndicatorPositionIsHorizontal(position);
+    const centerX = icon.x + icon.size / 2;
+    const centerY = icon.y + icon.size / 2;
+    if (horizontal) {
+        const y = position === 'top' ? centerY - box.cross / 2 : centerY + box.cross / 2 - size;
+        return {horizontal, origin: {x: centerX - length / 2, y}};
+    }
+    const x = position === 'left' ? centerX - box.along / 2 : centerX + box.along / 2 - size;
+    return {horizontal, origin: {x, y: centerY - length / 2}};
+}
+
+export function addRunningIndicatorPreview(page, settings, connectSettings, previewTheme, dock) {
     let lookupIcon;
     const preview = addFeaturePreview(page, settings, connectSettings, {
         label: _('Preview of running application indicators'),
         height: 130,
-        keys: RUNNING_INDICATOR_APPEARANCE_KEYS,
+        keys: [...RUNNING_INDICATOR_APPEARANCE_KEYS, 'icon-size', 'panel-height', 'icon-edge-padding', 'taskbar-highlight-size-enabled',
+            'taskbar-highlight-size', 'taskbar-highlight-size-follow-icon', 'taskbar-highlight-edge-gap',
+            'panel-height-follow-icon-size', 'dock-panel-mode', 'dock-panel-height', 'dock-panel-height-follow-icon-size',
+            'dock-highlight-edge-gap', 'taskbar-dynamic'],
         setup: area => {
             lookupIcon = createPreviewIconLookup(area, connectSettings);
         },
         draw: (cr, _screen, width, height) => {
-            const barLength = PREVIEW_APPS.length * PREVIEW_ICON + (PREVIEW_APPS.length + 1) * PREVIEW_GAP;
+            const iconSize = realIconSize(settings, dock);
+            const thickness = previewBarThickness(settings, dock, iconSize);
+            const scale = Math.min(PREVIEW_ICON / iconSize, (height - 2 * PREVIEW_MARGIN) / thickness);
+            const iconExtent = iconSize * scale;
+            const gap = PREVIEW_GAP * iconExtent / PREVIEW_ICON;
+            const barLength = PREVIEW_APPS.length * iconExtent + (PREVIEW_APPS.length + 1) * gap;
+            const barHeight = thickness * scale;
             const bar = {
-                x: (width - barLength) / 2, y: (height - 80) / 2, width: barLength, height: 80, radius: 12,
+                x: (width - barLength) / 2, y: (height - barHeight) / 2, width: barLength, height: barHeight, radius: 12,
                 horizontal: true, position: 'bottom', floating: true, dynamic: false,
             };
             previewTheme.paint(cr, bar);
             const style = settings.get_string('running-indicator-style');
             const position = settings.get_string('running-indicator-position');
-            const size = settings.get_int('running-indicator-size') * PREVIEW_SCALE;
+            const size = settings.get_int('running-indicator-size') * scale;
             const fill = runningIndicatorFillsLength(style) && settings.get_boolean('running-indicator-full-length');
             const icons = PREVIEW_APPS.map((app, index) => ({
-                x: bar.x + PREVIEW_GAP + index * (PREVIEW_ICON + PREVIEW_GAP),
-                y: bar.y + (bar.height - PREVIEW_ICON) / 2,
-                size: PREVIEW_ICON,
-                image: lookupIcon(app, PREVIEW_ICON),
+                x: bar.x + gap + index * (iconExtent + gap),
+                y: bar.y + (bar.height - iconExtent) / 2,
+                size: iconExtent,
+                image: lookupIcon(app, iconExtent),
             }));
             const colors = indicatorColors(settings, icons.map(icon => icon.image));
+            const box = highlightBox(settings, dock, iconSize, scale);
             icons.forEach((icon, index) => {
                 paintPreviewIcon(cr, icon.image, icon);
-                const length = fill ? PREVIEW_ICON + PREVIEW_GAP : PREVIEW_ICON * 0.8;
+                const length = fill ? iconExtent + gap : iconExtent * 0.8;
                 paintIndicator(cr, {
                     style,
-                    ...indicatorPlacement(position, icon, bar, length, size),
+                    ...indicatorPlacement(position, icon, box, length, size),
                     length,
                     size,
                     count: WINDOW_COUNTS[index],

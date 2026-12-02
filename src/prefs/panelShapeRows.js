@@ -6,13 +6,17 @@ import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {BAR_PREVIEW_BACKDROP} from './barAppearancePreview.js';
+import {BAR_PREVIEW_BACKDROP, previewBarThickness} from './barAppearancePreview.js';
 import {bindPanelLabels, watchPanelLabels} from './panelLabels.js';
 import {roundedRectangle, setColor} from './choiceCards.js';
 import {addToggleButtons, alignSwitchColumn, createSwitchRow} from './preferencesWidgets.js';
 import {trackPreviewPointer} from './featurePreview.js';
+import {drawItemGroups} from './panelItemsPreview.js';
+import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon} from './previewIcons.js';
 import {addSliderRow} from './sliderRow.js';
 import {panelApplicationsEnabled} from '../shared/panelApplicationVisibility.js';
+import {positionIsVertical} from '../shared/panelPositionUtils.js';
+import {iconEdgeReserve, taskbarIconButtonWidth} from '../shared/panelSizing.js';
 
 const EDGES = Object.freeze(['top', 'bottom', 'left', 'right']);
 const PREVIEW_HEIGHT = 200;
@@ -22,6 +26,7 @@ const PREVIEW_REVEAL_DISTANCE = 10;
 const WINDOW = [0.21, 0.21, 0.21];
 const OTHER_BAR = [0.3, 0.3, 0.3];
 export const PREVIEW_ICON_COLORS = [[0.21, 0.52, 0.89], [0.9, 0.38, 0], [0.2, 0.82, 0.48], [0.6, 0.6, 0.59]];
+const BAR_PREVIEW_APPS = [PREVIEW_APP_ICONS.files, PREVIEW_APP_ICONS.browser, PREVIEW_APP_ICONS.mail, PREVIEW_APP_ICONS.editor];
 
 function shapeKeys(dock) {
     if (dock) {
@@ -55,6 +60,29 @@ export function addIcon(row, iconName) {
     return row;
 }
 
+const FLOATING_GAP_ICONS = Object.freeze({
+    top: 'go-top-symbolic',
+    bottom: 'go-bottom-symbolic',
+    left: 'go-first-symbolic',
+    right: 'go-last-symbolic',
+});
+
+function addBarPositionIcon(row, settings, connectSettings, positionKey, iconForPosition) {
+    const image = new Gtk.Image();
+    row.add_prefix(image);
+    const sync = () => {
+        image.icon_name = iconForPosition(settings.get_string(positionKey));
+    };
+    connectSettings(settings, `changed::${positionKey}`, sync);
+    sync();
+    return row;
+}
+
+export function addBarAxisIcon(row, settings, connectSettings, positionKey, [horizontalIcon, verticalIcon]) {
+    return addBarPositionIcon(row, settings, connectSettings, positionKey,
+        position => positionIsVertical(position) ? verticalIcon : horizontalIcon);
+}
+
 export function addCardSwitch(card, settings, {key, title, tooltip, iconName}) {
     const row = createSwitchRow(settings, {key, title});
     row.tooltip_text = tooltip;
@@ -82,21 +110,57 @@ export function barPreviewShape(settings, dock) {
     return {horizontal, position, floating, dynamic, cornerRadius};
 }
 
-function barGeometry(settings, keys, shape, width, height) {
+function realIconMetrics(settings, realThickness) {
+    const iconSize = Math.min(settings.get_int('icon-size'), realThickness - iconEdgeReserve(settings));
+    const buttonPadding = taskbarIconButtonWidth(iconSize) - iconSize;
+    return {
+        iconRatio: iconSize / realThickness,
+        iconSpacing: (buttonPadding + Math.max(0, settings.get_int('icon-spacing'))) / realThickness,
+    };
+}
+
+function barGeometry(settings, keys, shape, width, height, area = {x: 0, y: 0, width, height}) {
     const {position, horizontal, floating, dynamic, cornerRadius} = shape;
+    const dock = keys.prefix === 'dock';
     const scale = width / PREVIEW_SCREEN_WIDTH;
-    const thickness = Math.max(8, settings.get_int(keys.heightKey) * scale);
+    const realThickness = previewBarThickness(settings, dock);
+    const thickness = Math.max(8, realThickness * scale);
+    const {iconRatio, iconSpacing} = realIconMetrics(settings, realThickness);
     const gap = floating ? Math.max(4, settings.get_int(`${keys.prefix}-floating-gap`) * scale) : 0;
-    const span = horizontal ? width : height;
-    const length = dynamic ? span * FIT_LENGTH : span - gap * 2;
+    const span = horizontal ? area.width : area.height;
+    const fitLength = () => {
+        const icon = thickness * iconRatio;
+        const spacing = thickness * iconSpacing;
+        const contents = BAR_PREVIEW_APPS.length * icon + (BAR_PREVIEW_APPS.length - 1) * spacing;
+        const maximum = span * settings.get_int(`${keys.prefix}-max-length`) / 100;
+        return Math.min(span - gap * 2, maximum, contents + spacing + 2 * settings.get_int(`${keys.prefix}-side-padding`) * scale);
+    };
+    const length = !dynamic ? span - gap * 2 : dock ? fitLength() : span * FIT_LENGTH;
     const offset = (span - length) / 2;
     const radius = Math.min(cornerRadius * scale, thickness / 2);
+    const metrics = {iconRatio, iconSpacing};
     if (horizontal) {
-        const y = position === 'top' ? gap : height - thickness - gap;
-        return {x: offset, y, width: length, height: thickness, radius, horizontal, position, floating, dynamic};
+        const y = position === 'top' ? area.y + gap : area.y + area.height - thickness - gap;
+        return {x: area.x + offset, y, width: length, height: thickness, radius, horizontal, position, floating, dynamic, ...metrics};
     }
-    const x = position === 'left' ? gap : width - thickness - gap;
-    return {x, y: offset, width: thickness, height: length, radius, horizontal, position, floating, dynamic};
+    const x = position === 'left' ? area.x + gap : area.x + area.width - thickness - gap;
+    return {x, y: area.y + offset, width: thickness, height: length, radius, horizontal, position, floating, dynamic, ...metrics};
+}
+
+function dockWorkArea(settings, width, height) {
+    const panel = barGeometry(settings, shapeKeys(false), barPreviewShape(settings, false), width, height);
+    const top = panel.y + panel.height;
+    const left = panel.x + panel.width;
+    switch (panel.position) {
+    case 'top':
+        return {x: 0, y: top, width, height: height - top};
+    case 'bottom':
+        return {x: 0, y: 0, width, height: panel.y};
+    case 'left':
+        return {x: left, y: 0, width: width - left, height};
+    default:
+        return {x: 0, y: 0, width: panel.x, height};
+    }
 }
 
 function iconAlignment(settings, keys) {
@@ -114,21 +178,125 @@ function drawSolidBar(cr, bar, color) {
     cr.fill();
 }
 
-function drawBarIcons(cr, bar, alignment) {
-    const thickness = bar.horizontal ? bar.height : bar.width;
-    const icon = thickness * 0.58;
-    const spacing = icon * 0.5;
-    const total = PREVIEW_ICON_COLORS.length * icon + (PREVIEW_ICON_COLORS.length - 1) * spacing;
+function drawBarIcons(cr, bar, alignment, lookupIcon) {
     const length = bar.horizontal ? bar.width : bar.height;
+    const rest = barItemMetrics(bar);
+    const needed = BAR_PREVIEW_APPS.length * rest.icon + (BAR_PREVIEW_APPS.length + 3) * rest.appSpacing;
+    const {thickness, icon, appSpacing: spacing} = barItemMetrics(shrinkItemsToLength(bar, needed, length));
+    const total = BAR_PREVIEW_APPS.length * icon + (BAR_PREVIEW_APPS.length - 1) * spacing;
     let offset = alignment === 'center' ? (length - total) / 2 : spacing * 2;
-    for (const iconColor of PREVIEW_ICON_COLORS) {
+    for (const app of BAR_PREVIEW_APPS) {
         const x = bar.horizontal ? bar.x + offset : bar.x + (thickness - icon) / 2;
         const y = bar.horizontal ? bar.y + (thickness - icon) / 2 : bar.y + offset;
-        roundedRectangle(cr, x, y, icon, icon, icon * 0.25);
-        setColor(cr, iconColor);
-        cr.fill();
+        paintPreviewIcon(cr, lookupIcon(app, icon), {x, y, size: icon});
         offset += icon + spacing;
     }
+}
+
+function barItemGlyphs(cr, {icon, thickness, appSpacing}, color, lookupIcon = null, rotation = 0) {
+    const fill = (x, y, width, height, radius = 0) => {
+        roundedRectangle(cr, x, y, width, height, radius);
+        setColor(cr, color);
+        cr.fill();
+    };
+    const glyph = (width, paint) => ({width, paint});
+    return {
+        'start-button': glyph(icon * 0.8, x => {
+            const tile = icon * 0.36;
+            for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]])
+                fill(x + dx * icon * 0.44, -icon * 0.4 + dy * icon * 0.44, tile, tile, tile * 0.25);
+        }),
+        'activities': glyph(icon * 1.3, x => {
+            fill(x, -icon * 0.12, icon * 0.8, icon * 0.24, icon * 0.12);
+            fill(x + icon * 1.0, -icon * 0.12, icon * 0.24, icon * 0.24, icon * 0.12);
+        }),
+        'applications': glyph(BAR_PREVIEW_APPS.length * icon + (BAR_PREVIEW_APPS.length - 1) * appSpacing, x => {
+            BAR_PREVIEW_APPS.forEach((app, index) => {
+                cr.save();
+                cr.translate(x + index * (icon + appSpacing) + icon / 2, 0);
+                cr.rotate(-rotation);
+                paintPreviewIcon(cr, lookupIcon(app, icon), {x: -icon / 2, y: -icon / 2, size: icon});
+                cr.restore();
+            });
+        }),
+        'focused-app': glyph(icon * 3.2, x => {
+            fill(x, -icon * 0.35, icon * 0.7, icon * 0.7, icon * 0.18);
+            fill(x + icon * 0.95, -icon * 0.12, icon * 2.25, icon * 0.24, icon * 0.12);
+        }),
+        'folder-menu': glyph(icon * 0.8, x => {
+            fill(x, -icon * 0.36, icon * 0.36, icon * 0.16, icon * 0.06);
+            fill(x, -icon * 0.26, icon * 0.8, icon * 0.6, icon * 0.1);
+        }),
+        'tray-overflow': glyph(icon * 0.5, x => {
+            cr.setLineWidth(Math.max(1, icon * 0.12));
+            cr.moveTo(x, icon * 0.12);
+            cr.lineTo(x + icon * 0.25, -icon * 0.12);
+            cr.lineTo(x + icon * 0.5, icon * 0.12);
+            setColor(cr, color);
+            cr.stroke();
+        }),
+        'system-menu': glyph(icon * 1.6, x => {
+            for (let index = 0; index < 3; index++) {
+                cr.arc(x + icon * (0.15 + index * 0.65), 0, icon * 0.15, 0, Math.PI * 2);
+                setColor(cr, color);
+                cr.fill();
+            }
+        }),
+        'clock': glyph(icon * 1.5, x => fill(x, -icon * 0.14, icon * 1.5, icon * 0.28, icon * 0.14)),
+        'show-desktop': glyph(Math.max(1, icon * 0.1), x =>
+            fill(x, -thickness * 0.3, Math.max(1, icon * 0.1), thickness * 0.6)),
+    };
+}
+
+function barItemMetrics(bar) {
+    const thickness = bar.horizontal ? bar.height : bar.width;
+    const icon = thickness * bar.iconRatio;
+    const appSpacing = thickness * bar.iconSpacing;
+    return {thickness, icon, appSpacing, gap: appSpacing, edge: icon * 0.5};
+}
+
+function itemRowLength(cr, bar, items, dynamic) {
+    const metrics = barItemMetrics(bar);
+    const glyphs = barItemGlyphs(cr, metrics, null);
+    const groups = dynamic
+        ? [[...items.left, ...items.center, ...items.right]]
+        : [items.left, items.center, items.right].filter(group => group.length > 0);
+    const ids = groups.flat();
+    const widths = ids.reduce((total, id) => total + glyphs[id].width, 0);
+    return widths + Math.max(0, ids.length - 1) * metrics.gap + Math.max(0, groups.length - 1) * metrics.gap + metrics.edge * 2;
+}
+
+function shrinkItemsToLength(bar, needed, length) {
+    const shrink = Math.min(1, length / needed);
+    return {...bar, iconRatio: bar.iconRatio * shrink, iconSpacing: bar.iconSpacing * shrink};
+}
+
+function fitBarToItems(cr, bar, items, width, height, maxFraction) {
+    const content = itemRowLength(cr, bar, items, true);
+    const maxLength = (bar.horizontal ? width : height) * maxFraction;
+    const length = Math.min(content, maxLength);
+    const fitted = shrinkItemsToLength(bar, content, maxLength);
+    return bar.horizontal
+        ? {...fitted, x: (width - length) / 2, width: length}
+        : {...fitted, y: (height - length) / 2, height: length};
+}
+
+function drawBarItems(cr, bar, items, dynamic, color, lookupIcon) {
+    const length = bar.horizontal ? bar.width : bar.height;
+    const metrics = barItemMetrics(shrinkItemsToLength(bar, itemRowLength(cr, bar, items, dynamic), length));
+    const {thickness, gap, edge} = metrics;
+    const glyphs = barItemGlyphs(cr, metrics, color, lookupIcon, bar.horizontal ? 0 : Math.PI / 2);
+    cr.save();
+    roundedRectangle(cr, bar.x, bar.y, bar.width, bar.height, bar.radius);
+    cr.clip();
+    if (bar.horizontal) {
+        cr.translate(bar.x, bar.y + thickness / 2);
+    } else {
+        cr.translate(bar.x + thickness / 2, bar.y);
+        cr.rotate(Math.PI / 2);
+    }
+    drawItemGroups(glyphs, items, {length, edge, gap, centered: dynamic}, (id, x) => glyphs[id].paint(x));
+    cr.restore();
 }
 
 function pointerAtPreviewEdge(pointer, position, width, height) {
@@ -162,6 +330,7 @@ export function addBarPreview(page, settings, connectSettings, {dock, previewThe
     group.add(area);
     const redraw = () => area.queue_draw();
     const currentPointer = visibility ? trackPreviewPointer(area) : () => null;
+    const lookupIcon = createPreviewIconLookup(area, connectSettings);
     area.set_draw_func((_area, cr, width, height) => {
         const shape = barPreviewShape(settings, dock);
         const autoHide = visibility && settings.get_boolean(visibility.autoHideKey);
@@ -178,14 +347,19 @@ export function addBarPreview(page, settings, connectSettings, {dock, previewThe
         if (dock)
             drawSolidBar(cr, barGeometry(settings, panelKeys, barPreviewShape(settings, false), width, height), OTHER_BAR);
         else if (settings.get_boolean('dock-mode'))
-            drawSolidBar(cr, barGeometry(settings, dockKeys, barPreviewShape(settings, true), width, height), OTHER_BAR);
+            drawSolidBar(cr, barGeometry(settings, dockKeys, barPreviewShape(settings, true), width, height, dockWorkArea(settings, width, height)), OTHER_BAR);
         const pointerReveal = (autoHide || dodging) && (autoHide || settings.get_boolean(visibility.pointerRevealKey)) &&
             pointerAtPreviewEdge(currentPointer(), shape.position, width, height);
         if ((!autoHide && !dodging) || pointerReveal) {
-            const bar = barGeometry(settings, keys, shape, width, height);
+            const items = dock ? null : previewTheme.items();
+            let bar = barGeometry(settings, keys, shape, width, height, dock ? dockWorkArea(settings, width, height) : undefined);
+            if (items && shape.dynamic)
+                bar = fitBarToItems(cr, bar, items, width, height, settings.get_int(`${keys.prefix}-max-length`) / 100);
             previewTheme.paint(cr, bar);
-            if (dock || panelApplicationsEnabled(settings))
-                drawBarIcons(cr, bar, iconAlignment(settings, keys));
+            if (items)
+                drawBarItems(cr, bar, items, shape.dynamic, previewTheme.isLight() ? [0.12, 0.13, 0.16] : [1, 1, 1], lookupIcon);
+            else if (dock || panelApplicationsEnabled(settings))
+                drawBarIcons(cr, bar, iconAlignment(settings, keys), lookupIcon);
         }
         cr.$dispose();
     });
@@ -198,12 +372,22 @@ export function addBarPreview(page, settings, connectSettings, {dock, previewThe
         panelKeys.heightKey,
         `${keys.prefix}-floating-gap`,
         `${keys.prefix}-corner-radius`,
+        `${keys.prefix}-max-length`,
         'taskbar-floating-gap',
         'taskbar-corner-radius',
         'app-alignment',
         'default-panel-window-app-alignment',
         'default-gnome-panel',
         'default-panel-show-running-windows',
+        'icon-size',
+        'icon-spacing',
+        'icon-edge-padding',
+        'panel-height-follow-icon-size',
+        'dock-panel-height-follow-icon-size',
+        'taskbar-highlight-edge-gap',
+        'dock-highlight-edge-gap',
+        'taskbar-side-padding',
+        'dock-side-padding',
         'dock-mode',
         ...dockKeys.watched,
         dockKeys.positionKey,
@@ -289,25 +473,25 @@ export function addShapeSizeRows(page, size, settings, connectSettings, {dock, h
     const {prefix} = keys;
     const isDynamic = () => keys.isDynamic(settings);
     const isFloating = () => settings.get_boolean(keys.floatingKey(isDynamic()));
-    const slider = (key, title, iconName, lower, upper, tooltips, unit = 'px') => bindBarTooltip(addIcon(addSliderRow(size, settings, {
-        key,
-        title,
-        subtitle: '',
-        unit,
-        lower,
-        upper,
-    }, connectSettings), iconName), settings, connectSettings, dock, tooltips);
+    const slider = (key, title, iconName, lower, upper, tooltips, unit = 'px') => {
+        const row = addSliderRow(size, settings, {key, title, subtitle: '', unit, lower, upper}, connectSettings);
+        if (iconName instanceof Function)
+            addBarPositionIcon(row, settings, connectSettings, keys.positionKey, iconName);
+        else
+            addIcon(row, iconName);
+        return bindBarTooltip(row, settings, connectSettings, dock, tooltips);
+    };
 
     const maxLengthRow = slider(`${prefix}-max-length`,
         dock ? _('Maximum Dock Length') : _('Maximum Taskbar Length'),
-        'object-flip-horizontal-symbolic', 1, 90, [
+        position => positionIsVertical(position) ? 'object-flip-vertical-symbolic' : 'object-flip-horizontal-symbolic', 1, 90, [
             _('Limit the Dock to this percentage of the monitor length'),
             _('Limit the taskbar to this percentage of the monitor length'),
             _('Limit the panel to this percentage of the monitor length'),
         ], '%');
     if (!dock)
         bindPanelLabels(settings, connectSettings, [[maxLengthRow, 'title', [_('Maximum Taskbar Length'), _('Maximum Panel Length')]]]);
-    const floatingGapRow = slider(`${prefix}-floating-gap`, _('Floating Gap'), 'go-top-symbolic', 1, 32, [
+    const floatingGapRow = slider(`${prefix}-floating-gap`, _('Floating Gap'), position => FLOATING_GAP_ICONS[position], 1, 32, [
         _('Distance between the floating Dock and the screen edge'),
         _('Distance between the floating taskbar and the screen edge'),
         _('Distance between the floating panel and the screen edge'),
