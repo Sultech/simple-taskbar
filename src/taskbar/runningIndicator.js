@@ -8,6 +8,7 @@ import St from 'gi://St';
 
 import {
     MAX_RUNNING_INDICATORS,
+    drawRunningIndicatorMarks,
     runningIndicatorIsPill,
     runningIndicatorPositionIsHorizontal,
 } from '../shared/runningIndicatorSettings.js';
@@ -29,14 +30,6 @@ function setColor(cr, color, scale = 1) {
         color.blue * scale / 255,
         color.alpha / 255
     );
-}
-
-function drawRectangle(cr, horizontal, distance, length, size) {
-    cr.newSubPath();
-    if (horizontal)
-        cr.rectangle(distance, 0, length, size);
-    else
-        cr.rectangle(0, distance, size, length);
 }
 
 function roundedRectangle(cr, x, y, width, height, radius) {
@@ -69,90 +62,6 @@ function clipToGlass(cr, horizontal, position, glass, size, radius, cross) {
     cr.clip();
 }
 
-function drawMetro(cr, horizontal, areaSize, size, color, focused) {
-    const blackenedLength = areaSize / 48;
-    const darkenedLength = (focused ? 2 : 10) * areaSize / 48;
-    const solidDarkLength = areaSize - darkenedLength;
-    const solidLength = solidDarkLength - blackenedLength;
-
-    drawRectangle(cr, horizontal, 0, solidLength, size);
-    setColor(cr, color);
-    cr.fill();
-
-    drawRectangle(cr, horizontal, solidLength, blackenedLength, size);
-    setColor(cr, color, 0.3);
-    cr.fill();
-
-    drawRectangle(cr, horizontal, solidDarkLength, darkenedLength, size);
-    setColor(cr, color, 0.7);
-    cr.fill();
-}
-
-function drawCiliora(cr, horizontal, areaSize, size, color, number) {
-    const mark = number > 1
-        ? Math.max(1, Math.min(
-            size,
-            Math.floor(areaSize / (4 * (number - 1)))
-        ))
-        : size;
-    const length = areaSize - mark * 2 * (number - 1);
-    setColor(cr, color);
-    drawRectangle(cr, horizontal, 0, length, size);
-    cr.fill();
-    for (let i = 1; i < number; i++)
-        drawRectangle(cr, horizontal, length + i * 2 * mark - mark, mark, size);
-    setColor(cr, color);
-    cr.fill();
-}
-
-function markSpacing(areaSize, size, number) {
-    const spacing = Math.max(
-        Math.ceil(size / 2),
-        Math.ceil(areaSize / 18)
-    );
-    if (number < 2)
-        return spacing;
-
-    return Math.max(1, Math.min(
-        spacing,
-        Math.floor((areaSize - number) / (number - 1))
-    ));
-}
-
-function markLength(areaSize, size, number, spacing, preferred) {
-    const spaced = Math.floor(
-        (areaSize - (number + 1) * spacing) / number
-    );
-    if (spaced >= Math.min(preferred, size))
-        return Math.min(preferred, spaced);
-
-    return Math.max(1, Math.min(
-        preferred,
-        Math.floor((areaSize - (number - 1) * spacing) / number)
-    ));
-}
-
-function drawDots(cr, horizontal, areaSize, size, color, number, spacing) {
-    const radius = size / 2;
-    const offset = Math.floor(
-        (areaSize - number * size - (number - 1) * spacing) / 2
-    );
-    cr.translate(horizontal ? offset : 0, horizontal ? 0 : offset);
-    setColor(cr, color);
-    for (let i = 0; i < number; i++) {
-        cr.newSubPath();
-        const distance = (2 * i + 1) * radius + i * spacing;
-        cr.arc(
-            horizontal ? distance : radius,
-            horizontal ? radius : distance,
-            radius,
-            0,
-            2 * Math.PI
-        );
-    }
-    cr.fill();
-}
-
 function drawRunningIndicator(area, state, color) {
     const {count, style, position, focused, radius, cross, glass} = state;
     const number = Math.min(count, MAX_RUNNING_INDICATORS);
@@ -166,47 +75,12 @@ function drawRunningIndicator(area, state, color) {
     const horizontal = runningIndicatorPositionIsHorizontal(position);
     const areaSize = horizontal ? areaWidth : areaHeight;
     const size = horizontal ? areaHeight : areaWidth;
-    const spacing = markSpacing(areaSize, size, number);
     const cr = area.get_context();
 
     clipToGlass(cr, horizontal, position, glass, size, radius, cross);
 
-    if (style === 'solid' || (style === 'metro' && number <= 1)) {
-        drawRectangle(cr, horizontal, 0, areaSize, size);
-        setColor(cr, color);
-        cr.fill();
-    } else if (style === 'metro') {
-        drawMetro(cr, horizontal, areaSize, size, color, focused);
-    } else if (style === 'ciliora') {
-        drawCiliora(cr, horizontal, areaSize, size, color, number);
-    } else if (style === 'dots') {
-        drawDots(cr, horizontal, areaSize, size, color, number, spacing);
-    } else {
-        let length;
-        let offset = 0;
-        if (style === 'segmented') {
-            length = Math.ceil((areaSize - (number - 1) * spacing) / number);
-        } else {
-            const preferred = style === 'dashes'
-                ? Math.max(size * 2, Math.floor(areaSize / 4) - spacing)
-                : size;
-            length = markLength(areaSize, size, number, spacing, preferred);
-            offset = Math.floor(
-                (areaSize - number * length - (number - 1) * spacing) / 2
-            );
-        }
-        for (let i = 0; i < number; i++) {
-            drawRectangle(
-                cr,
-                horizontal,
-                offset + i * (length + spacing),
-                length,
-                size
-            );
-        }
-        setColor(cr, color);
-        cr.fill();
-    }
+    drawRunningIndicatorMarks(cr, {style, horizontal, length: areaSize, size, number, focused},
+        scale => setColor(cr, color, scale));
 
     cr.$dispose();
 }

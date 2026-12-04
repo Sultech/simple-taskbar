@@ -6,7 +6,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import {MIN_PANEL_HEIGHT} from '../shared/panelSizing.js';
+import {MINIMUM_HOVER_INSET, panelButtonHoverInset} from '../shared/panelSizing.js';
 import {appendStyle} from '../shared/styleUtils.js';
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
 import {PanelButtonCornerRadiusController} from './panelButtonCornerRadiusController.js';
@@ -29,9 +29,6 @@ const JUST_PERFECTION_BUTTON_PADDING_PREFIX =
     'just-perfection-api-panel-button-padding-size';
 const ICON_HORIZONTAL_PADDING_STYLE =
     'padding-left: 0; padding-right: 0;';
-const REGULAR_PANEL_HEIGHT = 49;
-const MINIMUM_HOVER_INSET = 3;
-const REGULAR_HOVER_INSET = 6;
 
 function panelEdgeSides(box, vertical) {
     if (vertical)
@@ -40,12 +37,6 @@ function panelEdgeSides(box, vertical) {
     return box.get_text_direction() === Clutter.TextDirection.RTL
         ? ['right', 'left']
         : ['left', 'right'];
-}
-
-export function panelButtonHoverInset(panelHeight) {
-    const heightRange = REGULAR_PANEL_HEIGHT - MIN_PANEL_HEIGHT;
-    const progress = (Math.clamp(panelHeight, MIN_PANEL_HEIGHT, REGULAR_PANEL_HEIGHT) - MIN_PANEL_HEIGHT) / heightRange;
-    return Math.round(MINIMUM_HOVER_INSET + progress * (REGULAR_HOVER_INSET - MINIMUM_HOVER_INSET));
 }
 
 export function syncPanelSidePadding(boxes, startButtonController, vertical, padding, applyPadding) {

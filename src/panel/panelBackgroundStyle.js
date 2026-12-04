@@ -5,6 +5,7 @@ import Cogl from 'gi://Cogl';
 
 import {preservePanelBlurRadiusStyle, syncPanelBlurCornerRadius} from '../integration/blurMyShellRuntime.js';
 import {panelPosition} from '../shared/panelPositionUtils.js';
+import {DEFAULT_PANEL_BACKGROUND} from '../shared/styleUtils.js';
 import {syncPanelBlurClasses} from './panelStyleClasses.js';
 import {dynamicTransparencyStyle, panelTransparencyOpacity} from './dynamicTransparency.js';
 
@@ -21,7 +22,7 @@ function colorComponents(value) {
 
 function panelBackgroundColor(settings, light) {
     if (!settings.get_boolean('custom-panel-color-enabled'))
-        return light ? '224, 229, 238' : '24, 24, 27';
+        return DEFAULT_PANEL_BACKGROUND[light ? 'light' : 'dark'].join(', ');
 
     return colorComponents(settings.get_string('custom-panel-color'));
 }

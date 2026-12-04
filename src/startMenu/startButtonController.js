@@ -54,7 +54,7 @@ import {
 } from '../taskbar/taskbarSeparator.js';
 import {REFLOW_ANIMATION_TIME} from '../taskbar/reflowAnimation.js';
 import {startButtonVisible} from '../shared/startButtonLocation.js';
-import {bundledStartIconFile, isBundledStartIcon} from '../shared/startIcons.js';
+import {startButtonGIcon} from '../shared/startIcons.js';
 import {setStylePseudoClass} from '../shared/styleUtils.js';
 import {
     applyIconRenderScale,
@@ -96,12 +96,6 @@ export class StartButtonController {
         this._edgePaddingSide = null;
         this._edgePadding = 0;
 
-        this._windowsGIcon = new Gio.FileIcon({
-            file: extensionDir
-                .get_child('icons')
-                .get_child('start')
-                .get_child('gnome-start-symbolic.svg'),
-        });
         this._powerGIcon = new Gio.FileIcon({
             file: extensionDir
                 .get_child('icons')
@@ -113,9 +107,6 @@ export class StartButtonController {
                 .get_child('icons')
                 .get_child('start')
                 .get_child('settings-symbolic.svg'),
-        });
-        this._gnomeGIcon = new Gio.ThemedIcon({
-            name: 'view-app-grid-symbolic',
         });
         this._windowsXpStartButton = new WindowsXpStartButton();
         this._iconSize = iconSize;
@@ -269,10 +260,8 @@ export class StartButtonController {
         this._contentContainer = null;
         this._content = null;
         this._icon = null;
-        this._windowsGIcon = null;
         this._powerGIcon = null;
         this._settingsGIcon = null;
-        this._gnomeGIcon = null;
         this._extensionDir = null;
         this._previews = null;
         this._settings = null;
@@ -761,33 +750,7 @@ export class StartButtonController {
     }
 
     _currentGIcon() {
-        const customIcon = this._getCustomGIcon();
-        if (customIcon)
-            return customIcon;
-
-        return this._settings.get_boolean('windows-start-menu-enabled')
-            ? this._windowsGIcon
-            : this._gnomeGIcon;
-    }
-
-    _getCustomGIcon() {
-        const location = this._settings.get_string(
-            'start-button-custom-icon'
-        );
-        if (!location)
-            return null;
-
-        if (location === 'theme:app-grid')
-            return this._gnomeGIcon;
-        if (isBundledStartIcon(location)) {
-            const file = bundledStartIconFile(this._extensionDir, location);
-            return file ? new Gio.FileIcon({file}) : null;
-        }
-
-        const file = location.includes('://')
-            ? Gio.File.new_for_uri(location)
-            : Gio.File.new_for_path(location);
-        return file.query_exists(null) ? new Gio.FileIcon({file}) : null;
+        return startButtonGIcon(this._settings, this._extensionDir);
     }
 
     _syncVisibility() {

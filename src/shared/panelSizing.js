@@ -16,6 +16,9 @@ import {panelIsVertical} from './panelPositionUtils.js';
 import {dynamicTaskbarEnabled} from './panelModeSettings.js';
 
 export const MIN_PANEL_HEIGHT = 30;
+const REGULAR_PANEL_HEIGHT = 49;
+export const MINIMUM_HOVER_INSET = 3;
+const REGULAR_HOVER_INSET = 6;
 export const MAX_PANEL_HEIGHT = 175;
 export const MIN_ICON_SIZE = 13;
 export const MAX_ICON_SIZE = 128;
@@ -278,4 +281,10 @@ export function fitPanelHeightToIconSize(settings, heightKey = 'panel-height') {
     );
     if (settings.get_int(heightKey) < minimumPanelHeight)
         setInteger(settings, heightKey, minimumPanelHeight);
+}
+
+export function panelButtonHoverInset(panelHeight) {
+    const heightRange = REGULAR_PANEL_HEIGHT - MIN_PANEL_HEIGHT;
+    const progress = (Math.min(Math.max(panelHeight, MIN_PANEL_HEIGHT), REGULAR_PANEL_HEIGHT) - MIN_PANEL_HEIGHT) / heightRange;
+    return Math.round(MINIMUM_HOVER_INSET + progress * (REGULAR_HOVER_INSET - MINIMUM_HOVER_INSET));
 }

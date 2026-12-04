@@ -8,16 +8,10 @@ import Pango from 'gi://Pango';
 import St from 'gi://St';
 
 import {panelIsVertical} from '../shared/panelPositionUtils.js';
-import {windowsClockEnabled} from '../shared/panelModeSettings.js';
+import {clockLayoutCandidates, windowsClockEnabled} from '../shared/panelModeSettings.js';
 
 const DIGITS = '0123456789';
 const CLOCK_LAYOUT_CLASS = 'simple-taskbar-clock-layout';
-const WINDOWS_DATE_FORMATS = {
-    'day-month-year': '%d/%m/%Y',
-    'month-day-year': '%m/%d/%Y',
-    'year-month-day': '%Y/%m/%d',
-};
-const GNOME_DATE_FORMAT = '%b %-e';
 const WINDOWS_STACKED_FONT = 'size="9.75pt" weight="500" font_features="tnum"';
 const WINDOWS_SINGLE_LINE_FONT = 'size="10.5pt" weight="600" font_features="tnum"';
 const TIME_PART_SEPARATOR_ATTRIBUTES = 'size="small" line_height="0.5"';
@@ -135,46 +129,20 @@ export class PanelClockController {
 
     _clockLayouts(windows, vertical) {
         const now = GLib.DateTime.new_now_local();
-        const twelveHour = this._desktopSettings.get_string('clock-format') === '12h';
-        const showSeconds = this._desktopSettings.get_boolean('clock-show-seconds');
-        const seconds = showSeconds ? ':%S' : '';
-        const time = now.format(twelveHour ? `%l:%M${seconds} %p` : `%R${seconds}`).trim();
-        const weekday = this._desktopSettings.get_boolean('clock-show-weekday')
-            ? now.format('%a') : null;
-        const dateFormat = windows
-            ? WINDOWS_DATE_FORMATS[this._settings.get_string('clock-date-order')]
-            : GNOME_DATE_FORMAT;
-        const date = this._desktopSettings.get_boolean('clock-show-date')
-            ? now.format(dateFormat) : null;
-        const details = [];
-        if (weekday && date)
-            details.push(`${weekday} ${date}`);
-        if (date)
-            details.push(date);
-        if (weekday)
-            details.push(weekday);
-
         const stackedFont = windows ? WINDOWS_STACKED_FONT : '';
         const singleLineFont = windows ? WINDOWS_SINGLE_LINE_FONT : '';
-        const clockLayouts = [
-            ...details.flatMap(detail => [
-                {lines: [time, detail], font: stackedFont},
-                {lines: [`${detail} ${time}`], font: singleLineFont},
-            ]),
-            {lines: [time], font: singleLineFont},
-        ];
-        if (vertical) {
-            const timeParts = [now.format(twelveHour ? '%l' : '%H').trim(), now.format('%M')];
-            if (showSeconds)
-                timeParts.push(now.format('%S'));
+        return clockLayoutCandidates(this._settings, this._desktopSettings, now, {windows, vertical}).map(candidate => {
+            const font = candidate.stacked ? stackedFont : singleLineFont;
+            if (!candidate.parts)
+                return {lines: candidate.lines, font};
+
             const separator = this._timePartSeparator(stackedFont);
-            const lines = timeParts.flatMap((part, index) =>
+            const lines = candidate.parts.flatMap((part, index) =>
                 index === 0 ? [part] : [separator, part]);
-            if (twelveHour)
-                lines.push(now.format('%p'));
-            clockLayouts.push({lines, font: stackedFont});
-        }
-        return clockLayouts;
+            if (candidate.meridiem)
+                lines.push(candidate.meridiem);
+            return {lines, font};
+        });
     }
 
     _clockLayoutFits({lines, font}) {

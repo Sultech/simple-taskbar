@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
+const GNOME_DATE_FORMAT = '%b %-e';
+const WINDOWS_DATE_FORMATS = {
+    'day-month-year': '%d/%m/%Y',
+    'month-day-year': '%m/%d/%Y',
+    'year-month-day': '%Y/%m/%d',
+};
+const GNOME_CLOCK_SEPARATOR = '\u2002';
+
 export const START_BUTTON_LOCATION_KEY = 'default-panel-start-button-location';
 
 export const TASKBAR_GEOMETRY_KEYS = Object.freeze([
@@ -105,4 +113,56 @@ export function dockFloatingEnabled(settings) {
     return settings.get_boolean(settings.get_boolean('dock-panel-mode')
         ? 'dock-panel-mode-floating'
         : 'dock-floating');
+}
+
+function twelveHourClock(desktopSettings) {
+    return desktopSettings.get_string('clock-format') === '12h';
+}
+
+function clockTime(desktopSettings, now) {
+    const seconds = desktopSettings.get_boolean('clock-show-seconds') ? ':%S' : '';
+    return now.format(twelveHourClock(desktopSettings) ? `%l:%M${seconds} %p` : `%R${seconds}`).trim();
+}
+
+function clockTimeParts(desktopSettings, now) {
+    const twelveHour = twelveHourClock(desktopSettings);
+    const parts = [now.format(twelveHour ? '%l' : '%H').trim(), now.format('%M')];
+    if (desktopSettings.get_boolean('clock-show-seconds'))
+        parts.push(now.format('%S'));
+    return {parts, meridiem: twelveHour ? now.format('%p') : null};
+}
+
+export function gnomeClockText(desktopSettings, now) {
+    const details = [];
+    if (desktopSettings.get_boolean('clock-show-weekday'))
+        details.push(now.format('%a'));
+    if (desktopSettings.get_boolean('clock-show-date'))
+        details.push(now.format(GNOME_DATE_FORMAT));
+    const time = clockTime(desktopSettings, now);
+    return details.length > 0 ? `${details.join(' ')}${GNOME_CLOCK_SEPARATOR}${time}` : time;
+}
+
+export function clockLayoutCandidates(settings, desktopSettings, now, {windows, vertical}) {
+    const time = clockTime(desktopSettings, now);
+    const weekday = desktopSettings.get_boolean('clock-show-weekday') ? now.format('%a') : null;
+    const dateFormat = windows ? WINDOWS_DATE_FORMATS[settings.get_string('clock-date-order')] : GNOME_DATE_FORMAT;
+    const date = desktopSettings.get_boolean('clock-show-date') ? now.format(dateFormat) : null;
+    const details = [];
+    if (weekday && date)
+        details.push(`${weekday} ${date}`);
+    if (date)
+        details.push(date);
+    if (weekday)
+        details.push(weekday);
+
+    const candidates = [
+        ...details.flatMap(detail => [
+            {lines: [time, detail], stacked: true},
+            {lines: [`${detail} ${time}`], stacked: false},
+        ]),
+        {lines: [time], stacked: false},
+    ];
+    if (vertical)
+        candidates.push({...clockTimeParts(desktopSettings, now), stacked: true});
+    return candidates;
 }
