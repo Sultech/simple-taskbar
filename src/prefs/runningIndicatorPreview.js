@@ -1,25 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
-import Gdk from 'gi://Gdk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {
     MAX_RUNNING_INDICATORS,
     RUNNING_INDICATOR_APPEARANCE_KEYS,
+    drawRunningIndicatorMarks,
     runningIndicatorFillsLength,
     runningIndicatorPositionIsHorizontal,
 } from '../shared/runningIndicatorSettings.js';
-import {roundedRectangle, setColor} from './choiceCards.js';
+import {parseColor, roundedRectangle, setColor} from './choiceCards.js';
 import {addFeaturePreview} from './featurePreview.js';
-import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon, sampleIconColor} from './previewIcons.js';
-import {
-    iconEdgeReserve,
-    taskbarGlassCrossRect,
-    taskbarIconButtonWidth,
-} from '../shared/panelSizing.js';
-import {previewBarThickness} from './barAppearancePreview.js';
+import {PREVIEW_APP_ICONS, paintPreviewIcon, sampleIconColor} from './previewIcons.js';
+import {taskbarGlassCrossRect, taskbarIconButtonWidth} from '../shared/panelSizing.js';
+import {previewBarThickness, previewIconSize, previewSizingSettings} from './barAppearancePreview.js';
 
 const PREVIEW_APPS = [PREVIEW_APP_ICONS.editor, PREVIEW_APP_ICONS.files, PREVIEW_APP_ICONS.mail];
 const WINDOW_COUNTS = [1, 3, 2];
@@ -27,56 +23,22 @@ const PREVIEW_ICON = 44;
 const PREVIEW_GAP = 22;
 const PREVIEW_MARGIN = 12;
 
-function fillMark(cr, horizontal, origin, along, length, size, color, radius = 0) {
-    const [x, y] = horizontal ? [origin.x + along, origin.y] : [origin.x, origin.y + along];
-    roundedRectangle(cr, x, y, horizontal ? length : size, horizontal ? size : length, radius);
-    setColor(cr, ...color);
-    cr.fill();
-}
-
-function paintIndicator(cr, {style, horizontal, origin, length, size, count, color, focused}) {
+function paintIndicator(cr, {style, horizontal, origin, length, size, count, color: [rgb, alpha], focused}) {
     const number = Math.min(count, MAX_RUNNING_INDICATORS);
-    const shade = factor => [color[0].map(channel => channel * factor), color[1]];
-    const mark = (along, markLength, markColor = color, radius = 0) =>
-        fillMark(cr, horizontal, origin, along, markLength, size, markColor, radius);
-    const spacing = Math.max(Math.ceil(size / 2), Math.ceil(length / 18));
+    cr.save();
+    cr.translate(origin.x, origin.y);
     if (style === 'rounded') {
         const pill = length * (number > 1 ? 0.9 : 0.4);
-        mark((length - pill) / 2, pill, color, size / 2);
-    } else if (style === 'solid' || (style === 'metro' && number <= 1)) {
-        mark(0, length);
-    } else if (style === 'metro') {
-        const dark = (focused ? 2 : 10) * length / 48;
-        const black = length / 48;
-        mark(0, length - dark - black);
-        mark(length - dark - black, black, shade(0.3));
-        mark(length - dark, dark, shade(0.7));
-    } else if (style === 'ciliora') {
-        const tick = number > 1 ? Math.max(1, Math.min(size, length / (4 * (number - 1)))) : size;
-        const main = length - tick * 2 * (number - 1);
-        mark(0, main);
-        for (let index = 1; index < number; index++)
-            mark(main + index * 2 * tick - tick, tick);
-    } else if (style === 'dots') {
-        const total = number * size + (number - 1) * spacing;
-        for (let index = 0; index < number; index++)
-            mark((length - total) / 2 + index * (size + spacing), size, color, size / 2);
+        const along = (length - pill) / 2;
+        roundedRectangle(cr, horizontal ? along : 0, horizontal ? 0 : along,
+            horizontal ? pill : size, horizontal ? size : pill, size / 2);
+        setColor(cr, rgb, alpha);
+        cr.fill();
     } else {
-        const segmented = style === 'segmented';
-        const preferred = style === 'dashes' ? Math.max(size * 2, length / 4 - spacing) : size;
-        const markLength = segmented
-            ? (length - (number - 1) * spacing) / number
-            : Math.min(preferred, (length - (number - 1) * spacing) / number);
-        const offset = segmented ? 0 : (length - number * markLength - (number - 1) * spacing) / 2;
-        for (let index = 0; index < number; index++)
-            mark(offset + index * (markLength + spacing), markLength);
+        drawRunningIndicatorMarks(cr, {style, horizontal, length, size, number, focused},
+            scale => setColor(cr, rgb.map(channel => channel * scale), alpha));
     }
-}
-
-function parseColor(value) {
-    const color = new Gdk.RGBA();
-    color.parse(value);
-    return [[color.red, color.green, color.blue], color.alpha];
+    cr.restore();
 }
 
 function indicatorColors(settings, images) {
@@ -92,13 +54,9 @@ function indicatorColors(settings, images) {
     });
 }
 
-function realIconSize(settings, dock) {
-    const iconSize = settings.get_int('icon-size');
-    return Math.min(iconSize, previewBarThickness(settings, dock, iconSize) - iconEdgeReserve(settings));
-}
-
 function highlightBox(settings, dock, iconSize, scale) {
-    const [, extent] = taskbarGlassCrossRect(settings, previewBarThickness(settings, dock, iconSize), iconSize);
+    const sizing = previewSizingSettings(settings, dock);
+    const [, extent] = taskbarGlassCrossRect(sizing, previewBarThickness(settings, dock, iconSize), iconSize);
     return {cross: extent * scale, along: taskbarIconButtonWidth(iconSize) * scale};
 }
 
@@ -115,7 +73,6 @@ function indicatorPlacement(position, icon, box, length, size) {
 }
 
 export function addRunningIndicatorPreview(page, settings, connectSettings, previewTheme, dock) {
-    let lookupIcon;
     const preview = addFeaturePreview(page, settings, connectSettings, {
         label: _('Preview of running application indicators'),
         height: 130,
@@ -123,11 +80,8 @@ export function addRunningIndicatorPreview(page, settings, connectSettings, prev
             'taskbar-highlight-size', 'taskbar-highlight-size-follow-icon', 'taskbar-highlight-edge-gap',
             'panel-height-follow-icon-size', 'dock-panel-mode', 'dock-panel-height', 'dock-panel-height-follow-icon-size',
             'dock-highlight-edge-gap', 'taskbar-dynamic'],
-        setup: area => {
-            lookupIcon = createPreviewIconLookup(area, connectSettings);
-        },
-        draw: (cr, _screen, width, height) => {
-            const iconSize = realIconSize(settings, dock);
+        draw: (cr, _screen, width, height, _pointer, _icons, lookupIcon) => {
+            const iconSize = previewIconSize(settings, dock);
             const thickness = previewBarThickness(settings, dock, iconSize);
             const scale = Math.min(PREVIEW_ICON / iconSize, (height - 2 * PREVIEW_MARGIN) / thickness);
             const iconExtent = iconSize * scale;

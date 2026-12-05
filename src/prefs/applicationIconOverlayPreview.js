@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
-import Gdk from 'gi://Gdk';
 import Pango from 'gi://Pango';
 import PangoCairo from 'gi://PangoCairo';
 
 import {NOTIFICATION_BADGE_POSITION, NOTIFICATION_BADGE_SETTINGS, PROGRESS_BAR_SETTINGS} from '../shared/iconOverlaySettings.js';
-import {roundedRectangle, setColor} from './choiceCards.js';
+import {WHITE, fillRoundedRectangle, parseColor, roundedRectangle, setColor} from './choiceCards.js';
 import {snapToPixel} from './previewIcons.js';
 
 const THEME_PROGRESS_COLOR = '#3584e4';
 const BADGE_COLOR = [224 / 255, 27 / 255, 36 / 255];
-const WHITE = [1, 1, 1];
 
 function progressColor(settings, iconColor) {
     if (!settings.get_boolean(PROGRESS_BAR_SETTINGS.followIndicatorColors))
@@ -37,13 +35,9 @@ export function paintProgressBar(cr, settings, {x, y, size}, scale, iconColor) {
     cr.setSourceRGBA(0, 0, 0, 0.7);
     cr.fill();
 
-    const color = new Gdk.RGBA();
-    if (!color.parse(progressColor(settings, iconColor)))
-        color.parse(THEME_PROGRESS_COLOR);
+    const [color, alpha] = parseColor(progressColor(settings, iconColor), parseColor(THEME_PROGRESS_COLOR));
     const fillWidth = (trackWidth - 2 * scale) * 0.65;
-    roundedRectangle(cr, trackX + scale, trackY + scale, fillWidth, fillHeight, fillHeight / 2);
-    cr.setSourceRGBA(color.red, color.green, color.blue, color.alpha);
-    cr.fill();
+    fillRoundedRectangle(cr, trackX + scale, trackY + scale, fillWidth, fillHeight, fillHeight / 2, color, alpha);
 }
 
 export function paintNotificationBadge(cr, settings, {x, y, size}, scale) {
@@ -64,9 +58,7 @@ export function paintNotificationBadge(cr, settings, {x, y, size}, scale) {
     roundedRectangle(cr, badgeX, badgeY + scale, diameter, diameter, diameter / 2);
     cr.setSourceRGBA(0, 0, 0, 0.35);
     cr.fill();
-    roundedRectangle(cr, badgeX, badgeY, diameter, diameter, diameter / 2);
-    setColor(cr, BADGE_COLOR);
-    cr.fill();
+    fillRoundedRectangle(cr, badgeX, badgeY, diameter, diameter, diameter / 2, BADGE_COLOR);
 
     const layout = PangoCairo.create_layout(cr);
     const font = Pango.FontDescription.from_string('Sans Bold');

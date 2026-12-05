@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
-import Adw from 'gi://Adw';
-import Gdk from 'gi://Gdk';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import Gtk from 'gi://Gtk';
+import Pango from 'gi://Pango';
+import PangoCairo from 'gi://PangoCairo';
 
 import Cairo from 'cairo';
 
-import {roundedRectangle, setColor} from './choiceCards.js';
-import {dockPanelModeHeight, iconEdgeReserve, taskbarPanelHeight} from '../shared/panelSizing.js';
+import {BLACK, WHITE, parseColor, roundedRectangle, setColor} from './choiceCards.js';
+import {dockPanelModeHeight, iconEdgeReserve, panelButtonHoverInset, taskbarPanelHeight} from '../shared/panelSizing.js';
+import {DEFAULT_PANEL_BACKGROUND} from '../shared/styleUtils.js';
+import {clockLayoutCandidates, gnomeClockText, windowsClockEnabled} from '../shared/panelModeSettings.js';
 
 export const BAR_PREVIEW_BACKDROP = [0.12, 0.1, 0.14];
 
@@ -30,22 +35,43 @@ export function previewSizingSettings(settings, dock) {
     };
 }
 
+export function previewIconSize(settings, dock, thickness = previewBarThickness(settings, dock)) {
+    return Math.min(settings.get_int('icon-size'), thickness - iconEdgeReserve(previewSizingSettings(settings, dock)));
+}
+
 export function previewStripCornerRadius(shape, dock, scale = 1) {
     if (shape.floating || shape.dynamic)
         return shape.cornerRadius * scale;
     return dock ? 14 : 8;
 }
 
-const LIGHT_BACKGROUND = [224 / 255, 229 / 255, 238 / 255];
-const DARK_BACKGROUND = [24 / 255, 24 / 255, 27 / 255];
-const WHITE = [1, 1, 1];
-const BLACK = [0, 0, 0];
+const LIGHT_BACKGROUND = DEFAULT_PANEL_BACKGROUND.light.map(channel => channel / 255);
+const DARK_BACKGROUND = DEFAULT_PANEL_BACKGROUND.dark.map(channel => channel / 255);
+const LIGHT_FOREGROUND = [0.12, 0.13, 0.16];
+const CLOCK_KEYS = ['clock-format', 'clock-show-seconds', 'clock-show-weekday', 'clock-show-date', 'text-scaling-factor'];
+const CLOCK_STYLE_KEYS = [
+    'clock-style', 'default-panel-clock-style', 'clock-date-order',
+    'panel-height', 'panel-height-follow-icon-size', 'icon-size',
+];
+const WINDOWS_CLOCK_FONTS = {stacked: [9.75, Pango.Weight.MEDIUM], single: [10.5, Pango.Weight.SEMIBOLD]};
+const BASE_DPI = 96;
 
-function readColor(settings, key, fallback) {
-    const color = new Gdk.RGBA();
-    if (!color.parse(settings.get_string(key)))
-        return fallback;
-    return [color.red, color.green, color.blue];
+function clockCandidateFits(context, fontName, candidate, windows, vertical, available) {
+    const font = Pango.FontDescription.from_string(fontName);
+    font.set_weight(Pango.Weight.BOLD);
+    if (windows) {
+        const [size, weight] = WINDOWS_CLOCK_FONTS[candidate.stacked ? 'stacked' : 'single'];
+        font.set_size(size * Pango.SCALE);
+        font.set_weight(weight);
+    }
+    const layout = Pango.Layout.new(context);
+    layout.set_font_description(font);
+    const lines = candidate.parts
+        ? [...candidate.parts.flatMap((part, index) => index === 0 ? [part] : ['‥', part]), ...candidate.meridiem ? [candidate.meridiem] : []]
+        : candidate.lines;
+    layout.set_markup(`<span font_features="tnum">${GLib.markup_escape_text(lines.join('\n'), -1)}</span>`, -1);
+    const [width, height] = layout.get_pixel_size();
+    return (vertical ? width : height) <= available;
 }
 
 function paintBackground(cr, bar, color, opacity, gradientColor, horizontal) {
@@ -81,15 +107,15 @@ function paintBorder(cr, bar, foreground) {
     cr.stroke();
 }
 
-export function usesLightAppearance(settings, prefix, systemDark) {
+export function usesLightAppearance(settings, prefix, interfaceSettings) {
     return settings.get_boolean(prefix + 'panel-theme-follow-system')
-        ? !systemDark
+        ? interfaceSettings.get_string('color-scheme') === 'prefer-light'
         : settings.get_string(prefix + 'panel-theme') === 'light';
 }
 
 export function createBarPreviewTheme(settings, connectSettings, {dock, blurActive}) {
     const prefix = dock ? 'dock-' : '';
-    const style = Adw.StyleManager.get_default();
+    const desktopSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     const getBoolean = key => settings.get_boolean(prefix + key);
     const getString = key => settings.get_string(prefix + key);
     const redraws = [];
@@ -98,16 +124,17 @@ export function createBarPreviewTheme(settings, connectSettings, {dock, blurActi
         for (const redraw of redraws)
             redraw();
     };
-    const isLight = () => usesLightAppearance(settings, prefix, style.dark);
+    const isLight = () => usesLightAppearance(settings, prefix, desktopSettings);
+    const foreground = () => isLight() ? LIGHT_FOREGROUND : WHITE;
     const paint = (cr, bar) => {
         const light = isLight();
         const blurred = blurActive();
         const custom = !blurred && getBoolean('custom-panel-color-enabled');
         const defaultColor = light ? LIGHT_BACKGROUND : DARK_BACKGROUND;
-        const foreground = light ? BLACK : WHITE;
-        const color = custom ? readColor(settings, prefix + 'custom-panel-color', defaultColor) : defaultColor;
-        const gradient = custom && getBoolean('custom-panel-gradient-enabled')
-            ? readColor(settings, prefix + 'custom-panel-gradient-color', color) : null;
+        const borderColor = light ? BLACK : WHITE;
+        const [color] = custom ? parseColor(getString('custom-panel-color'), [defaultColor]) : [defaultColor];
+        const [gradient] = custom && getBoolean('custom-panel-gradient-enabled')
+            ? parseColor(getString('custom-panel-gradient-color'), [color]) : [null];
         const transparency = getBoolean('transparency-enabled') ? settings.get_int(prefix + 'transparency-level') : 0;
         const opacity = blurred ? 0.65 : 1 - transparency / 100;
         cr.save();
@@ -116,7 +143,7 @@ export function createBarPreviewTheme(settings, connectSettings, {dock, blurActi
         paintBackground(cr, bar, color, opacity, gradient, getString('custom-panel-gradient-direction') === 'horizontal');
         const borderKey = light ? 'panel-border-light-enabled' : 'panel-border-enabled';
         if (getBoolean(borderKey))
-            paintBorder(cr, bar, foreground);
+            paintBorder(cr, bar, borderColor);
         cr.restore();
     };
     for (const key of [
@@ -130,10 +157,36 @@ export function createBarPreviewTheme(settings, connectSettings, {dock, blurActi
         for (const key of ['dock-panel-blur-enabled', 'blur-my-shell-dock-mode'])
             connectSettings(settings, 'changed::' + key, refresh);
     }
-    connectSettings(style, 'notify::dark', refresh);
+    connectSettings(desktopSettings, 'changed::color-scheme', refresh);
+    for (const key of CLOCK_KEYS)
+        connectSettings(desktopSettings, 'changed::' + key, refresh);
+    for (const key of CLOCK_STYLE_KEYS)
+        connectSettings(settings, 'changed::' + key, refresh);
+    const gtkSettings = Gtk.Settings.get_default();
+    connectSettings(gtkSettings, 'notify::gtk-font-name', refresh);
+    const text = () => {
+        const now = GLib.DateTime.new_now_local();
+        return {
+            font: gtkSettings.gtk_font_name,
+            clock: gnomeClockText(desktopSettings, now),
+            clockLayout: vertical => {
+                const windows = windowsClockEnabled(settings);
+                if (!windows && !vertical)
+                    return null;
+                const candidates = clockLayoutCandidates(settings, desktopSettings, now, {windows, vertical});
+                const context = PangoCairo.FontMap.get_default().create_context();
+                PangoCairo.context_set_resolution(context, BASE_DPI * desktopSettings.get_double('text-scaling-factor'));
+                const thickness = previewBarThickness(settings, dock);
+                const available = thickness - 2 * panelButtonHoverInset(thickness);
+                return candidates.find(candidate =>
+                    clockCandidateFits(context, gtkSettings.gtk_font_name, candidate, windows, vertical, available)) ??
+                    (vertical ? candidates.at(-1) : null);
+            },
+        };
+    };
     const setItems = getter => {
         getItems = getter;
         refresh();
     };
-    return {paint, isLight, refresh, items: () => getItems(), setItems, watch: redraw => redraws.push(redraw)};
+    return {paint, isLight, foreground, text, refresh, items: () => getItems(), setItems, watch: redraw => redraws.push(redraw)};
 }

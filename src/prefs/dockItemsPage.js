@@ -12,6 +12,9 @@ import {axisPanelPositions} from './panelPositionChoices.js';
 import {addItemOrderGroups, connectItemMoveButtons, syncItemOrderRows} from './panelItemOrderRows.js';
 import {positionIsVertical} from '../shared/panelPositionUtils.js';
 import {START_BUTTON_LOCATION_KEY, startButtonInPanel} from '../shared/panelModeSettings.js';
+import {panelApplicationsVisible} from '../shared/panelApplicationVisibility.js';
+import {startButtonVisible} from '../shared/startButtonLocation.js';
+import {previewSizingSettings} from './barAppearancePreview.js';
 import {createPanelOrderRow} from './preferencesWidgets.js';
 import {addStartButtonOptionRows} from './panelItemOptionRows.js';
 
@@ -20,6 +23,7 @@ export function addDockItemsPage({
     settings,
     connectSettings,
     panelPositions,
+    previewTheme,
 }) {
     const groups = addItemOrderGroups(page);
 
@@ -97,6 +101,19 @@ export function addDockItemsPage({
         return settings.get_string(definitions.get(id).key);
     };
 
+    const dockSettings = previewSizingSettings(settings, true);
+    const itemShown = id => id === 'start-button'
+        ? startButtonVisible(dockSettings)
+        : panelApplicationsVisible(dockSettings, false);
+    previewTheme.setItems(() => {
+        const items = {left: [], center: [], right: []};
+        for (const id of normalizeDockItemOrder(settings.get_strv('dock-item-order'))) {
+            if (itemShown(id))
+                items[itemPosition(id)].push(id);
+        }
+        return items;
+    });
+
     const syncDockItemAxis = () => {
         const dockPosition = settings.get_string('dock-position');
         const positions = axisPanelPositions(dockPosition, panelPositions);
@@ -168,11 +185,10 @@ export function addDockItemsPage({
             settings.set_strv('dock-item-order', swapped);
     };
     connectItemMoveButtons(rows, moveDockItem);
-    connectSettings(
-        settings,
-        'changed::dock-item-order',
-        syncDockItemOrder
-    );
+    connectSettings(settings, 'changed::dock-item-order', () => {
+        syncDockItemOrder();
+        previewTheme.refresh();
+    });
     for (const key of [
         'app-alignment',
         'dock-mode',
@@ -192,6 +208,7 @@ export function addDockItemsPage({
             syncDockItemAxis();
             syncDockItemOrder();
             syncDockItemSensitivity();
+            previewTheme.refresh();
         });
     }
     syncDockItemAxis();

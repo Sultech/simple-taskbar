@@ -6,9 +6,9 @@ import PangoCairo from 'gi://PangoCairo';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {roundedRectangle, setColor} from './choiceCards.js';
+import {fillRoundedRectangle, roundedRectangle, setColor} from './choiceCards.js';
 import {addFeaturePreview, drawPreviewText} from './featurePreview.js';
-import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon, snapToPixel} from './previewIcons.js';
+import {PREVIEW_APP_ICONS, paintPreviewIcon, snapToPixel} from './previewIcons.js';
 
 const OTHER_APPS = [PREVIEW_APP_ICONS.files, PREVIEW_APP_ICONS.mail, PREVIEW_APP_ICONS.settings];
 const CROWDED_APPS = [...OTHER_APPS, PREVIEW_APP_ICONS.calculator, PREVIEW_APP_ICONS.browser, PREVIEW_APP_ICONS.software];
@@ -20,12 +20,6 @@ const LABEL_WEIGHTS = {
     bold: Pango.Weight.BOLD,
     bolder: Pango.Weight.ULTRABOLD,
 };
-
-function fillRounded(cr, x, y, width, height, radius, color, alpha = 1) {
-    roundedRectangle(cr, x, y, width, height, radius);
-    setColor(cr, color, alpha);
-    cr.fill();
-}
 
 function createLabel(cr, text, style, availableWidth) {
     const layout = PangoCairo.create_layout(cr);
@@ -72,7 +66,7 @@ function drawIcon(cr, image, x, y, size, stacked, light) {
     paintPreviewIcon(cr, image, {x, y, size});
 }
 
-function drawWindowItems(cr, bar, {titles, combined, crowded, light, labelStyle, lookupIcon}) {
+function drawWindowItems(cr, bar, {titles, combined, crowded, light, detail, labelStyle, lookupIcon}) {
     const entries = titles.map(title => ({title, app: PREVIEW_APP_ICONS.editor, stacked: combined}));
     if (combined) {
         const extraApps = crowded && !labelStyle ? CROWDED_APPS : OTHER_APPS;
@@ -94,13 +88,12 @@ function drawWindowItems(cr, bar, {titles, combined, crowded, light, labelStyle,
         return {app, label, width, stacked};
     });
 
-    const detail = light ? [0.12, 0.13, 0.16] : [1, 1, 1];
     const rowWidth = items.reduce((width, item) => width + item.width, gapWidth);
     const middle = bar.y + bar.height / 2;
     let itemX = bar.x + (bar.width - rowWidth) / 2;
     for (const {app, label, width, stacked} of items) {
         if (label)
-            fillRounded(cr, itemX - 2, bar.y + 4, width + 4, bar.height - 8, 5, detail, 0.08);
+            fillRoundedRectangle(cr, itemX - 2, bar.y + 4, width + 4, bar.height - 8, 5, detail, 0.08);
         const iconX = Math.round(itemX);
         const iconY = Math.round(middle - iconSize / 2);
         drawIcon(cr, lookupIcon(app, iconSize), iconX, iconY, iconSize, stacked, light);
@@ -115,13 +108,12 @@ function drawWindowItems(cr, bar, {titles, combined, crowded, light, labelStyle,
 
 export function addGroupingPreview(page, settings, connectSettings, {getMode, canShowLabels, previewTheme, positionKey}) {
     const dock = positionKey === 'dock-position';
-    const roomy = _('Roomy Bar');
-    const crowded = _('Crowded Bar');
+    const roomy = _('Roomy');
+    const crowded = _('Crowded');
     const appTitle = _('Editor');
     const windowTitles = [_('Notes'), _('Draft'), _('Outline')];
-    let lookupIcon;
     const preview = addFeaturePreview(page, settings, connectSettings, {
-        label: _('Preview of how windows from the same app appear on the bar'),
+        label: _('Preview of how windows from the same app are grouped'),
         keys: [
             positionKey,
             'hide-app-labels',
@@ -131,10 +123,7 @@ export function addGroupingPreview(page, settings, connectSettings, {getMode, ca
             'group-apps-use-fixed-width',
         ],
         height: 100,
-        setup: area => {
-            lookupIcon = createPreviewIconLookup(area, connectSettings);
-        },
-        draw: (cr, _screen, width, height) => {
+        draw: (cr, _screen, width, height, _pointer, _icons, lookupIcon) => {
             const mode = getMode();
             const comparison = mode === 'when-full';
             const showLabels = canShowLabels() && (settings.isDefaultPanelWindows || !settings.get_boolean('hide-app-labels'));
@@ -160,7 +149,7 @@ export function addGroupingPreview(page, settings, connectSettings, {getMode, ca
                 };
                 previewTheme.paint(cr, bar);
                 const titles = combined ? [appTitle] : windowTitles;
-                drawWindowItems(cr, bar, {titles, combined, crowded: isCrowded, light, labelStyle, lookupIcon});
+                drawWindowItems(cr, bar, {titles, combined, crowded: isCrowded, light, detail: previewTheme.foreground(), labelStyle, lookupIcon});
                 if (caption)
                     drawPreviewText(cr, caption, x + 4, y + barHeight + 15, {size: 9});
             }

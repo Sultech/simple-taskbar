@@ -182,6 +182,7 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
             settings,
             connectSettings,
             panelPositions,
+            previewTheme: previewThemes.dock,
         });
 
         addLocationsGroup({

@@ -7,8 +7,8 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 
 import {COMMON_FOLDERS, commonFolderKey} from '../shared/commonFolders.js';
 import {BAR_PREVIEW_BACKDROP, previewStripCornerRadius} from './barAppearancePreview.js';
-import {roundedRectangle, setColor} from './choiceCards.js';
-import {barPreviewShape} from './panelShapeRows.js';
+import {fillRoundedRectangle, roundedRectangle, setColor} from './choiceCards.js';
+import {barPreviewShape, barShapeKeys} from './panelShapeRows.js';
 import {PREVIEW_APP_ICONS} from './previewIcons.js';
 
 const PREVIEW_PADDING = 10;
@@ -25,9 +25,7 @@ function createMinimizedWindowPreview(icon) {
         can_target: false,
     });
     marker.set_draw_func((_area, cr, width, height) => {
-        roundedRectangle(cr, 0, 0, width, height, 4);
-        setColor(cr, [0.15, 0.16, 0.19]);
-        cr.fill();
+        fillRoundedRectangle(cr, 0, 0, width, height, 4, [0.15, 0.16, 0.19]);
         roundedRectangle(cr, 3.5, 3.5, width - 7, height - 7, 1);
         cr.moveTo(3.5, 5.5);
         cr.lineTo(width - 3.5, 5.5);
@@ -89,10 +87,8 @@ export function addLocationsPreview(page, settings, connectSettings, {prefix, pr
     background.set_draw_func((_area, cr, width, height) => {
         const shape = barPreviewShape(settings, dock);
         const radius = Math.min(previewStripCornerRadius(shape, dock), width / 2, height / 2);
-        roundedRectangle(cr, 0, 0, width, height, radius);
-        setColor(cr, BAR_PREVIEW_BACKDROP);
-        cr.fill();
-        previewTheme.paint(cr, {...shape, x: 0, y: 0, width, height, radius});
+        fillRoundedRectangle(cr, 0, 0, width, height, radius, BAR_PREVIEW_BACKDROP);
+        previewTheme.paint(cr, {...shape, x: 0, y: 0, width, height, radius, floating: true});
         cr.$dispose();
     });
     const overlay = new Gtk.Overlay({
@@ -143,9 +139,7 @@ export function addLocationsPreview(page, settings, connectSettings, {prefix, pr
     for (const key of new Set([
         locationsKey, ...items.map(item => item.key),
         'show-location-separator', 'locations-show-mounted-only', 'locations-show-network',
-        ...(dock
-            ? ['dock-position', 'dock-panel-mode', 'dock-floating', 'dock-panel-mode-floating', 'dock-corner-radius']
-            : ['panel-position', 'taskbar-dynamic', 'taskbar-floating', 'taskbar-dynamic-floating', 'taskbar-corner-radius']),
+        ...barShapeKeys(dock),
     ]))
         connectSettings(settings, `changed::${key}`, syncPreview);
     previewTheme.watch(refreshTheme);

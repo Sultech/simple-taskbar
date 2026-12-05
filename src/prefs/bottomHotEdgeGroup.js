@@ -5,8 +5,9 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 
 import {disablePressureRevealForHotEdge} from '../shared/autoHideSettings.js';
 import {appGridSize, drawAppGrid} from './appGridGroup.js';
-import {roundedRectangle, setColor} from './choiceCards.js';
+import {fillRoundedRectangle, roundedRectangle, setColor} from './choiceCards.js';
 import {
+    PREVIEW_SEARCH_BAR,
     PREVIEW_SELECTED,
     PREVIEW_WINDOW,
     addFeaturePreview,
@@ -17,13 +18,10 @@ import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 
 const ARROW_SPACE = 40;
-const SEARCH_BAR = [0.24, 0.24, 0.26];
 
 function drawOverview(cr, screen) {
     const searchWidth = screen.width * 0.3;
-    roundedRectangle(cr, screen.x + (screen.width - searchWidth) / 2, screen.y + 16, searchWidth, 10, 5);
-    setColor(cr, SEARCH_BAR);
-    cr.fill();
+    fillRoundedRectangle(cr, screen.x + (screen.width - searchWidth) / 2, screen.y + 16, searchWidth, 10, 5, PREVIEW_SEARCH_BAR);
     const windowWidth = screen.width * 0.3;
     const windowHeight = screen.height * 0.36;
     const gap = screen.width * 0.05;
@@ -70,7 +68,7 @@ function addBottomHotEdgePreview(page, settings, connectSettings) {
             'app-grid-rows',
         ],
         bottomMargin: ARROW_SPACE,
-        draw: (cr, screen) => {
+        draw: (cr, screen, _width, _height, _pointer, icons) => {
             const edgeX = screen.x + screen.width / 2;
             const edgeY = screen.y + screen.height;
             if (!settings.get_boolean('hot-edge-overview-enabled')) {
@@ -80,7 +78,7 @@ function addBottomHotEdgePreview(page, settings, connectSettings) {
             }
             drawPreviewScreen(cr, screen, {windows: false, dim: 0.55});
             if (settings.get_boolean('hot-edge-open-app-grid'))
-                drawAppGrid(cr, screen, appGridSize(settings));
+                drawAppGrid(cr, screen, appGridSize(settings), icons);
             else
                 drawOverview(cr, screen);
             if (settings.get_boolean('hot-edge-animation-enabled'))

@@ -5,24 +5,21 @@ import Gio from 'gi://Gio';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {roundedRectangle, setColor} from './choiceCards.js';
-import {addFeaturePreview} from './featurePreview.js';
-import {PREVIEW_ICON_COLORS, addCardGroup, addIcon} from './panelShapeRows.js';
+import {fillRoundedRectangle, setColor} from './choiceCards.js';
+import {PREVIEW_SEARCH_BAR, addFeaturePreview} from './featurePreview.js';
+import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {addSpinRow, addToggleChoiceRow} from './preferencesWidgets.js';
 import {extensionEnabled} from '../shared/settingsUtils.js';
 
 const V_SHELL_UUID = 'vertical-workspaces@G-dH.github.com';
 const AUTOMATIC_GRID = {columns: 8, rows: 3};
-const SEARCH_BAR = [0.24, 0.24, 0.26];
 const PAGE_DOT = [0.45, 0.45, 0.47];
 
-export function drawAppGrid(cr, {x, y, width, height}, {columns, rows}) {
+export function drawAppGrid(cr, {x, y, width, height}, {columns, rows}, icons) {
     const scale = height / 200;
     const centerX = x + width / 2;
     const searchWidth = Math.min(width * 0.36, 220 * scale);
-    roundedRectangle(cr, centerX - searchWidth / 2, y + 14 * scale, searchWidth, 18 * scale, 9 * scale);
-    setColor(cr, SEARCH_BAR);
-    cr.fill();
+    fillRoundedRectangle(cr, centerX - searchWidth / 2, y + 14 * scale, searchWidth, 18 * scale, 9 * scale, PREVIEW_SEARCH_BAR);
     const top = y + 44 * scale;
     const bottom = y + height - 26 * scale;
     const cell = Math.min(width * 0.84 / columns, (bottom - top) / rows);
@@ -31,11 +28,8 @@ export function drawAppGrid(cr, {x, y, width, height}, {columns, rows}) {
     const gridTop = top + (bottom - top - cell * rows) / 2;
     for (let row = 0; row < rows; row++) {
         for (let column = 0; column < columns; column++) {
-            const color = PREVIEW_ICON_COLORS[(row * columns + column + row) % PREVIEW_ICON_COLORS.length];
-            roundedRectangle(cr, left + column * cell + (cell - icon) / 2, gridTop + row * cell + (cell - icon) / 2,
-                icon, icon, icon * 0.24);
-            setColor(cr, color);
-            cr.fill();
+            icons(cr, row * columns + column, left + column * cell + (cell - icon) / 2,
+                gridTop + row * cell + (cell - icon) / 2, icon);
         }
     }
     for (let dot = 0; dot < 3; dot++) {
@@ -49,7 +43,7 @@ function addAppGridPreview(page, settings, connectSettings) {
     return addFeaturePreview(page, settings, connectSettings, {
         label: _('Preview of the app grid'),
         keys: ['app-grid-layout', 'app-grid-columns', 'app-grid-rows'],
-        draw: (cr, _screen, width, height) => drawAppGrid(cr, {x: 0, y: 0, width, height}, appGridSize(settings)),
+        draw: (cr, _screen, width, height, _pointer, icons) => drawAppGrid(cr, {x: 0, y: 0, width, height}, appGridSize(settings), icons),
     });
 }
 

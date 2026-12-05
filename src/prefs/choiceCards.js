@@ -2,9 +2,11 @@
 // Copyright (C) 2026 sultech
 
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
 import Gtk from 'gi://Gtk';
 
-import Cairo from 'cairo';
+export const WHITE = [1, 1, 1];
+export const BLACK = [0, 0, 0];
 
 const CARD_MIN_WIDTH = 100;
 const CARD_HEIGHT = 104;
@@ -38,6 +40,17 @@ export function roundedRectangle(cr, x, y, width, height, radius) {
 
 export function setColor(cr, [red, green, blue], alpha = 1) {
     cr.setSourceRGBA(red, green, blue, alpha);
+}
+
+export function parseColor(value, fallback = [BLACK, 0]) {
+    const color = new Gdk.RGBA();
+    return color.parse(value) ? [[color.red, color.green, color.blue], color.alpha] : fallback;
+}
+
+export function fillRoundedRectangle(cr, x, y, width, height, radius, color, alpha = 1) {
+    roundedRectangle(cr, x, y, width, height, radius);
+    setColor(cr, color, alpha);
+    cr.fill();
 }
 
 export function rgb(color) {
@@ -311,23 +324,4 @@ export function drawThemeChoice(theme) {
         cr.clip();
         paintTheme(cr, screen, THEME_COLORS.dark);
     });
-}
-
-export function paintHighlightTexture(cr, {x, y, width, height}, {glass, color, radius, horizontal = false}) {
-    roundedRectangle(cr, x, y, width, height, radius);
-    if (glass) {
-        const gradient = horizontal
-            ? new Cairo.LinearGradient(x, 0, x + width, 0)
-            : new Cairo.LinearGradient(0, y, 0, y + height);
-        gradient.addColorStopRGBA(0, ...color, 0.36);
-        gradient.addColorStopRGBA(1, ...color, 0.06);
-        cr.setSource(gradient);
-        cr.fillPreserve();
-        setColor(cr, color, 0.34);
-        cr.setLineWidth(1);
-        cr.stroke();
-    } else {
-        setColor(cr, color, 0.26);
-        cr.fill();
-    }
 }

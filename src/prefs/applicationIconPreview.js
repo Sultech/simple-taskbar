@@ -2,7 +2,6 @@
 // Copyright (C) 2026 sultech
 
 import Gtk from 'gi://Gtk';
-import Gdk from 'gi://Gdk';
 import Cairo from 'cairo';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
@@ -13,22 +12,21 @@ import {NOTIFICATION_BADGE_SETTING_KEYS, PROGRESS_BAR_SETTING_KEYS} from '../sha
 import {panelApplicationAlignment} from '../shared/panelModeSettings.js';
 import {positionIsVertical} from '../shared/panelPositionUtils.js';
 import {
-    defaultPanelWindowMaxIconSize,
     MAX_ICON_EDGE_PADDING,
     MAX_ICON_SIZE,
-    taskbarIconButtonWidth,
-    iconEdgeReserve,
+    defaultPanelWindowMaxIconSize,
     taskbarGlassCrossRect,
     taskbarHighlightLength,
+    taskbarIconButtonWidth,
     taskbarVerticalItemExtent,
 } from '../shared/panelSizing.js';
 import {RUNNING_INDICATOR_RESERVE_SETTING_KEYS, runningIndicatorLeftReserve, runningIndicatorRightReserve,
     runningIndicatorHorizontalOffset, runningIndicatorVerticalOffset} from '../shared/runningIndicatorSettings.js';
-import {roundedRectangle, setColor} from './choiceCards.js';
+import {parseColor, roundedRectangle, setColor} from './choiceCards.js';
 import {paintNotificationBadge, paintProgressBar} from './applicationIconOverlayPreview.js';
-import {BAR_PREVIEW_BACKDROP, previewBarThickness, previewSizingSettings, previewStripCornerRadius} from './barAppearancePreview.js';
-import {trackPreviewPointer} from './featurePreview.js';
-import {barPreviewShape} from './panelShapeRows.js';
+import {BAR_PREVIEW_BACKDROP, previewBarThickness, previewIconSize, previewSizingSettings, previewStripCornerRadius} from './barAppearancePreview.js';
+import {createPreviewArea, trackPreviewPointer} from './featurePreview.js';
+import {barPreviewShape, barShapeKeys} from './panelShapeRows.js';
 import {PREVIEW_APP_ICONS, createPreviewIconLookup, paintPreviewIcon, sampleIconColor} from './previewIcons.js';
 
 const SAMPLE_ICONS = [PREVIEW_APP_ICONS.editor, PREVIEW_APP_ICONS.files, PREVIEW_APP_ICONS.mail];
@@ -43,7 +41,7 @@ function previewIconMetrics(settings, dock) {
     const sizing = previewSizingSettings(settings, dock);
     const iconLimit = settings.isDefaultPanelWindows ? defaultPanelWindowMaxIconSize(settings) : MAX_ICON_SIZE;
     const thickness = previewBarThickness(settings, dock);
-    const icon = Math.min(settings.get_int('icon-size'), iconLimit, thickness - iconEdgeReserve(sizing));
+    const icon = Math.min(previewIconSize(settings, dock, thickness), iconLimit);
     const position = settings.get_string('running-indicator-position');
     const along = positionIsVertical(sizing.get_string('panel-position'))
         ? taskbarVerticalItemExtent(sizing, icon, position)
@@ -68,7 +66,7 @@ function previewGeometry(settings, positionKey, width, height) {
         (crossSpan - 2 * STRIP_INSET) / metrics.thickness);
     const icon = metrics.icon * scale;
     const thickness = metrics.thickness * scale;
-    const length = shape.dynamic ? Math.min(available, runLength * scale + 2 * STRIP_INSET) : available;
+    const length = shape.dynamic ? Math.min(span, runLength * scale + 2 * STRIP_INSET) : span;
     const centered = shape.dynamic || panelApplicationAlignment(settings) === 'center';
     const start = centered ? (length - runLength * scale) / 2 : STRIP_INSET;
     const x = vertical ? (width - thickness) / 2 : (width - length) / 2;
@@ -98,10 +96,9 @@ function paintHighlight(cr, box, settings, {classic, light, radius, vertical, fo
             : light ? `rgba(0,0,0,${pressed ? 0.17 : 0.09})` : `rgba(238,238,236,${pressed ? 0.18 : 0.1})`;
         const value = focused && settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.focusDominant) && iconColor
             ? iconColor : settings.get_user_value(key) ? settings.get_string(key) : defaultColor;
-        const color = new Gdk.RGBA();
-        color.parse(value);
+        const [color, alpha] = parseColor(value);
         const opacity = focused ? settings.get_int(CLASSIC_HIGHLIGHT_SETTINGS.focusOpacity) / 100 : 1;
-        setColor(cr, [color.red, color.green, color.blue], color.alpha * opacity);
+        setColor(cr, color, alpha * opacity);
         cr.fill();
         return;
     }
@@ -131,11 +128,7 @@ function hoveredIcon(icons, pointer, padding) {
 
 export function addApplicationIconPreview(page, settings, connectSettings, positionKey, previewTheme) {
     const group = page.addGroup({});
-    const area = new Gtk.DrawingArea({
-        hexpand: true,
-        accessible_role: Gtk.AccessibleRole.IMG,
-    });
-    area.update_property([Gtk.AccessibleProperty.LABEL], [_('Preview of application icons')]);
+    const area = createPreviewArea(_('Preview of application icons'));
     group.add(area);
     const lookupIcon = createPreviewIconLookup(area, connectSettings);
     const iconColors = new WeakMap();
@@ -175,7 +168,7 @@ export function addApplicationIconPreview(page, settings, connectSettings, posit
         setColor(cr, BAR_PREVIEW_BACKDROP);
         cr.fillPreserve();
         cr.clip();
-        previewTheme.paint(cr, preview);
+        previewTheme.paint(cr, {...preview, floating: true});
         const highlightStyle = {
             classic,
             light,
@@ -213,8 +206,8 @@ export function addApplicationIconPreview(page, settings, connectSettings, posit
             : Math.max(64, Math.ceil(thickness * PREVIEW_SCALE_LIMIT) + 2 * STRIP_INSET);
         redraw();
     };
-    for (const key of [
-        positionKey, 'app-alignment', 'icon-size', 'icon-spacing', 'icon-edge-padding', 'panel-height',
+    for (const key of new Set([
+        ...barShapeKeys(positionKey === 'dock-position'), 'app-alignment', 'icon-size', 'icon-spacing', 'icon-edge-padding', 'panel-height',
         'dock-panel-mode', 'taskbar-dynamic', 'default-gnome-panel', 'dock-mode', 'windows-xp-theme-enabled',
         ...TASKBAR_HIGHLIGHT_SETTING_KEYS, ...HIGHLIGHT_SIZE_SETTING_KEYS,
         ...(settings.isDefaultPanelWindows ? [] : HIGHLIGHT_LENGTH_SETTING_KEYS),
@@ -222,10 +215,7 @@ export function addApplicationIconPreview(page, settings, connectSettings, posit
         'panel-height-follow-icon-size', 'dock-panel-height', 'dock-panel-height-follow-icon-size',
         'taskbar-highlight-edge-gap', 'dock-highlight-edge-gap', 'combine-app-buttons-mode', 'hide-app-labels',
         'default-panel-show-running-windows',
-        ...(positionKey === 'dock-position'
-            ? ['dock-floating', 'dock-panel-mode-floating', 'dock-corner-radius']
-            : ['taskbar-floating', 'taskbar-dynamic-floating', 'taskbar-corner-radius']),
-    ])
+    ]))
         connectSettings(settings, `changed::${key}`, syncPreview);
     for (const key of [
         'show-progress-bars', ...PROGRESS_BAR_SETTING_KEYS,

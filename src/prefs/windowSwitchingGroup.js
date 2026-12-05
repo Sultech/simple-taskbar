@@ -3,7 +3,7 @@
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {roundedRectangle, setColor} from './choiceCards.js';
+import {fillRoundedRectangle, roundedRectangle, setColor} from './choiceCards.js';
 import {
     PREVIEW_OVERLAY,
     PREVIEW_SELECTED,
@@ -11,7 +11,7 @@ import {
     drawPreviewPointer,
     drawPreviewScreen,
 } from './featurePreview.js';
-import {PREVIEW_ICON_COLORS, addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 
 const CARD = [0.36, 0.36, 0.38];
@@ -40,7 +40,7 @@ function layoutCards(cardHeight, maxWidth, gap) {
     return {rows, widths, height: rows.length * cardHeight + (rows.length - 1) * gap};
 }
 
-function drawGridSwitcher(cr, screen, settings) {
+function drawGridSwitcher(cr, screen, settings, icons) {
     const gap = 6;
     const padding = 10;
     const maxInnerWidth = screen.width * 0.9 - padding * 2;
@@ -56,9 +56,7 @@ function drawGridSwitcher(cr, screen, settings) {
     const height = layout.height + padding * 2;
     const left = screen.x + (screen.width - width) / 2;
     const top = screen.y + (screen.height - height) / 2;
-    roundedRectangle(cr, left, top, width, height, 10);
-    setColor(cr, PREVIEW_OVERLAY, 0.85);
-    cr.fill();
+    fillRoundedRectangle(cr, left, top, width, height, 10, PREVIEW_OVERLAY, 0.85);
     const isolateWorkspaces = settings.get_boolean('grid-alt-tab-isolate-workspaces');
     const isolateMonitors = settings.get_boolean('grid-alt-tab-isolate-monitors');
     let index = 0;
@@ -70,13 +68,9 @@ function drawGridSwitcher(cr, screen, settings) {
             const included = (!isolateWorkspaces || window.workspace === 0) &&
                 (!isolateMonitors || window.monitor === 0);
             const alpha = included ? 1 : 0.2;
-            roundedRectangle(cr, x, y, cardWidth, cardHeight, 4);
-            setColor(cr, CARD, alpha);
-            cr.fill();
+            fillRoundedRectangle(cr, x, y, cardWidth, cardHeight, 4, CARD, alpha);
             const icon = Math.min(cardHeight * 0.32, 12);
-            roundedRectangle(cr, x + (cardWidth - icon) / 2, y + cardHeight - icon - 3, icon, icon, icon * 0.25);
-            setColor(cr, PREVIEW_ICON_COLORS[index % PREVIEW_ICON_COLORS.length], alpha);
-            cr.fill();
+            icons(cr, index, x + (cardWidth - icon) / 2, y + cardHeight - icon - 3, icon, alpha);
             if (included && !selected) {
                 roundedRectangle(cr, x - 2, y - 2, cardWidth + 4, cardHeight + 4, 6);
                 setColor(cr, PREVIEW_SELECTED);
@@ -90,40 +84,38 @@ function drawGridSwitcher(cr, screen, settings) {
     });
 }
 
-function drawAppSwitcher(cr, screen) {
+const APP_SWITCHER_APPS = 4;
+
+function drawAppSwitcher(cr, screen, icons) {
     const icon = Math.min(screen.width / 9, 28);
     const gap = icon * 0.35;
-    const width = PREVIEW_ICON_COLORS.length * icon + (PREVIEW_ICON_COLORS.length - 1) * gap + 20;
+    const width = APP_SWITCHER_APPS * icon + (APP_SWITCHER_APPS - 1) * gap + 20;
     const height = icon + 20;
     const left = screen.x + (screen.width - width) / 2;
     const top = screen.y + (screen.height - height) / 2;
-    roundedRectangle(cr, left, top, width, height, 10);
-    setColor(cr, PREVIEW_OVERLAY, 0.85);
-    cr.fill();
-    PREVIEW_ICON_COLORS.forEach((color, index) => {
+    fillRoundedRectangle(cr, left, top, width, height, 10, PREVIEW_OVERLAY, 0.85);
+    for (let index = 0; index < APP_SWITCHER_APPS; index++) {
         const x = left + 10 + index * (icon + gap);
-        roundedRectangle(cr, x, top + 10, icon, icon, icon * 0.24);
-        setColor(cr, color);
-        cr.fill();
+        icons(cr, index, x, top + 10, icon);
         if (index === 0) {
             roundedRectangle(cr, x - 3, top + 7, icon + 6, icon + 6, 6);
             setColor(cr, PREVIEW_SELECTED);
             cr.setLineWidth(2);
             cr.stroke();
         }
-    });
+    }
 }
 
 function addWindowSwitchingPreview(page, settings, connectSettings) {
     addFeaturePreview(page, settings, connectSettings, {
         label: _('Preview of the window switcher'),
         keys: ['grid-alt-tab-enabled', 'grid-alt-tab-max-card-size', 'grid-alt-tab-isolate-workspaces', 'grid-alt-tab-isolate-monitors'],
-        draw: (cr, screen) => {
+        draw: (cr, screen, _width, _height, _pointer, icons) => {
             drawPreviewScreen(cr, screen);
             if (settings.get_boolean('grid-alt-tab-enabled'))
-                drawGridSwitcher(cr, screen, settings);
+                drawGridSwitcher(cr, screen, settings, icons);
             else
-                drawAppSwitcher(cr, screen);
+                drawAppSwitcher(cr, screen, icons);
             drawPreviewPointer(cr, screen.x + screen.width * 0.92, screen.y + screen.height * 0.84);
         },
     });

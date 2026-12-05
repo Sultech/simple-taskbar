@@ -6,7 +6,10 @@ import Gtk from 'gi://Gtk';
 
 import Cairo from 'cairo';
 
+import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+
 import {iconDominantColor} from '../shared/iconColor.js';
+import {startButtonGIcon} from '../shared/startIcons.js';
 
 export const PREVIEW_APP_ICONS = {
     editor: ['org.gnome.TextEditor', ['accessories-text-editor']],
@@ -35,13 +38,14 @@ export const EXTRA_APP_ICONS = {
     disks: ['org.gnome.baobab', []],
 };
 
-export function createPreviewIconLookup(area, connectSettings) {
+export function createPreviewIconLookup(area, connectSettings, onThemeChanged = () => {}) {
     const theme = Gtk.IconTheme.get_for_display(area.get_display());
     const images = new Map();
     let substitutes = null;
     connectSettings(theme, 'changed', () => {
         images.clear();
         substitutes = null;
+        onThemeChanged();
         area.queue_draw();
     });
 
@@ -69,6 +73,33 @@ export function createPreviewIconLookup(area, connectSettings) {
         icon.snapshot(snapshot, size, size);
         const image = {node: snapshot.to_node(), size, scale, direction};
         images.set(app, image);
+        return image;
+    };
+}
+
+export function createStartIconLookup(area, connectSettings, settings) {
+    const theme = Gtk.IconTheme.get_for_display(area.get_display());
+    const extensionDir = ExtensionPreferences.lookupByURL(import.meta.url).dir;
+    let image = null;
+    const reset = () => {
+        image = null;
+        area.queue_draw();
+    };
+    connectSettings(theme, 'changed', reset);
+    for (const key of ['start-button-custom-icon', 'windows-start-menu-enabled'])
+        connectSettings(settings, `changed::${key}`, reset);
+
+    return (displayedSize, [red, green, blue]) => {
+        const size = Math.round(displayedSize);
+        const scale = area.scale_factor;
+        const color = `${red},${green},${blue}`;
+        if (image && image.size === size && image.scale === scale && image.color === color)
+            return image;
+
+        const icon = theme.lookup_by_gicon(startButtonGIcon(settings, extensionDir), size, scale, area.get_direction(), 0);
+        const snapshot = new Gtk.Snapshot();
+        icon.snapshot_symbolic(snapshot, size, size, [new Gdk.RGBA({red, green, blue, alpha: 1})]);
+        image = {node: snapshot.to_node(), size, scale, color};
         return image;
     };
 }

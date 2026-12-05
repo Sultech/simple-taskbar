@@ -10,9 +10,8 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 import {COMMON_FOLDERS, commonFolderKey} from '../shared/commonFolders.js';
 import {startButtonPlaced} from '../shared/startButtonLocation.js';
 import {BAR_PREVIEW_BACKDROP, usesLightAppearance} from './barAppearancePreview.js';
-import {roundedRectangle, setColor} from './choiceCards.js';
-import {PREVIEW_SELECTED, addFeaturePreview, drawPreviewText} from './featurePreview.js';
-import {PREVIEW_ICON_COLORS} from './panelShapeRows.js';
+import {fillRoundedRectangle, roundedRectangle, setColor} from './choiceCards.js';
+import {PREVIEW_SELECTED, addFeaturePreview, createAppIconPainter, createPreviewArea, drawPreviewFolder, drawPreviewText} from './featurePreview.js';
 
 const DARK = {menu: [0.16, 0.16, 0.18], surface: [0.24, 0.24, 0.27], line: [0.36, 0.36, 0.39], text: [1, 1, 1]};
 const LIGHT = {menu: [0.95, 0.95, 0.97], surface: [0.86, 0.86, 0.89], line: [0.7, 0.7, 0.73], text: [0, 0, 0]};
@@ -20,40 +19,24 @@ const PINNED_COLUMNS = 6;
 const PINNED_ROWS = 3;
 const FOOTER_HEIGHT = 28;
 
-function iconColor(index) {
-    return PREVIEW_ICON_COLORS[index % PREVIEW_ICON_COLORS.length];
-}
-
-function drawIcon(cr, x, y, size, index) {
-    roundedRectangle(cr, x, y, size, size, size * 0.24);
-    setColor(cr, iconColor(index));
-    cr.fill();
-}
-
 function drawLine(cr, x, y, width, colors, height = 4) {
-    roundedRectangle(cr, x, y - height / 2, width, height, height / 2);
-    setColor(cr, colors.line);
-    cr.fill();
+    fillRoundedRectangle(cr, x, y - height / 2, width, height, height / 2, colors.line);
 }
 
 function drawSearch(cr, x, y, width, height, colors) {
-    roundedRectangle(cr, x, y, width, height, height / 2);
-    setColor(cr, colors.surface);
-    cr.fill();
+    fillRoundedRectangle(cr, x, y, width, height, height / 2, colors.surface);
     cr.setLineWidth(1.5);
     cr.arc(x + height / 2 + 1, y + height / 2 - 1, height * 0.2, 0, 2 * Math.PI);
     setColor(cr, colors.text, 0.6);
     cr.stroke();
 }
 
-function drawPinned(cr, area, colors, settings) {
+function drawPinned(cr, area, colors, settings, icons) {
     const showTitles = !settings.get_boolean('start-menu-hide-pinned-app-titles');
     const indicators = settings.get_boolean('start-menu-running-indicators');
     const recommended = settings.get_boolean('start-menu-recommended-apps');
     drawPreviewText(cr, _('Pinned'), area.x, area.y + 6, {color: colors.text, bold: true, size: 7});
-    roundedRectangle(cr, area.x + area.width - 42, area.y, 42, 12, 6);
-    setColor(cr, colors.surface);
-    cr.fill();
+    fillRoundedRectangle(cr, area.x + area.width - 42, area.y, 42, 12, 6, colors.surface);
     drawPreviewText(cr, _('All apps'), area.x + area.width - 38, area.y + 6, {color: colors.text, size: 6});
     const cell = area.width / PINNED_COLUMNS;
     const rowHeight = showTitles ? 30 : 24;
@@ -64,13 +47,11 @@ function drawPinned(cr, area, colors, settings) {
             const index = row * PINNED_COLUMNS + column;
             const x = area.x + column * cell + (cell - icon) / 2;
             const y = top + row * rowHeight;
-            drawIcon(cr, x, y, icon, index + row);
+            icons(cr, index, x, y, icon);
             if (showTitles)
                 drawLine(cr, x - 2, y + icon + 7, icon + 4, colors, 3);
             if (indicators && (index === 0 || index === 3 || index === 7)) {
-                roundedRectangle(cr, x + icon / 2 - 3, y + icon + 2, 6, 2, 1);
-                setColor(cr, colors.text, 0.8);
-                cr.fill();
+                fillRoundedRectangle(cr, x + icon / 2 - 3, y + icon + 2, 6, 2, 1, colors.text, 0.8);
             }
         }
     }
@@ -81,13 +62,13 @@ function drawPinned(cr, area, colors, settings) {
     for (let index = 0; index < 4; index++) {
         const x = area.x + (index % 2) * area.width / 2;
         const y = sectionTop + 16 + Math.floor(index / 2) * 18;
-        drawIcon(cr, x, y, 12, index + 2);
+        icons(cr, PINNED_COLUMNS * PINNED_ROWS + index, x, y, 12);
         drawLine(cr, x + 17, y + 4, area.width * 0.24, colors);
         drawLine(cr, x + 17, y + 10, area.width * 0.14, colors, 3);
     }
 }
 
-function drawAllApps(cr, area, colors, settings) {
+function drawAllApps(cr, area, colors, settings, icons) {
     drawPreviewText(cr, _('All apps'), area.x, area.y + 6, {color: colors.text, bold: true, size: 7});
     const top = area.y + 20;
     let listX = area.x;
@@ -96,9 +77,7 @@ function drawAllApps(cr, area, colors, settings) {
         for (let index = 0; index < 6; index++) {
             const y = top + index * 18;
             if (index === 0) {
-                roundedRectangle(cr, area.x, y, sidebarWidth - 6, 14, 4);
-                setColor(cr, PREVIEW_SELECTED, 0.35);
-                cr.fill();
+                fillRoundedRectangle(cr, area.x, y, sidebarWidth - 6, 14, 4, PREVIEW_SELECTED, 0.35);
             }
             drawLine(cr, area.x + 6, y + 7, (sidebarWidth - 18) * (index % 2 ? 0.6 : 0.85), colors);
         }
@@ -110,24 +89,14 @@ function drawAllApps(cr, area, colors, settings) {
         drawPreviewText(cr, letter, listX, y + 6, {color: colors.text, bold: true, size: 6});
         y += 14;
         for (let index = 0; index < count; index++) {
-            drawIcon(cr, listX, y, 12, index + letter.charCodeAt(0));
+            icons(cr, index + letter.charCodeAt(0), listX, y, 12);
             drawLine(cr, listX + 18, y + 6, (area.x + area.width - listX) * (index % 2 ? 0.35 : 0.5), colors);
             if (indicators && index === 0) {
-                roundedRectangle(cr, listX - 4, y + 3, 2, 6, 1);
-                setColor(cr, colors.text, 0.8);
-                cr.fill();
+                fillRoundedRectangle(cr, listX - 4, y + 3, 2, 6, 1, colors.text, 0.8);
             }
             y += 17;
         }
     }
-}
-
-function drawFolderIcon(cr, x, y, colors) {
-    setColor(cr, colors.text, 0.7);
-    roundedRectangle(cr, x, y, 5, 3, 1);
-    cr.fill();
-    roundedRectangle(cr, x, y + 2, 11, 8, 1.5);
-    cr.fill();
 }
 
 function drawPowerIcon(cr, x, y, colors) {
@@ -172,15 +141,13 @@ function drawFooter(cr, menu, colors, settings) {
         return;
     const folders = COMMON_FOLDERS.filter(folder => settings.get_boolean(commonFolderKey(folder, 'start-menu')));
     for (let index = 0; index < folders.length; index++) {
-        drawFolderIcon(cr, x - 11, centerY - 5, colors);
+        drawPreviewFolder(cr, x - 11, centerY - 5, 11, colors.text, 0.7);
         x -= 18;
     }
 }
 
-function drawStartMenu(cr, menu, colors, settings) {
-    roundedRectangle(cr, menu.x, menu.y, menu.width, menu.height, 10);
-    setColor(cr, colors.menu);
-    cr.fill();
+function drawStartMenu(cr, menu, colors, settings, icons) {
+    fillRoundedRectangle(cr, menu.x, menu.y, menu.width, menu.height, 10, colors.menu);
     const padding = 14;
     drawSearch(cr, menu.x + padding, menu.y + 12, menu.width - padding * 2, 16, colors);
     const area = {x: menu.x + padding + 4, y: menu.y + 38, width: menu.width - padding * 2 - 8};
@@ -188,17 +155,15 @@ function drawStartMenu(cr, menu, colors, settings) {
     cr.rectangle(menu.x, area.y - 4, menu.width, menu.y + menu.height - FOOTER_HEIGHT - 6 - (area.y - 4));
     cr.clip();
     if (settings.get_boolean('start-menu-open-all-apps'))
-        drawAllApps(cr, area, colors, settings);
+        drawAllApps(cr, area, colors, settings, icons);
     else
-        drawPinned(cr, area, colors, settings);
+        drawPinned(cr, area, colors, settings, icons);
     cr.restore();
     drawFooter(cr, menu, colors, settings);
 }
 
-function drawSpotlight(cr, box, colors, settings) {
-    roundedRectangle(cr, box.x, box.y, box.width, box.height, 10);
-    setColor(cr, colors.menu);
-    cr.fill();
+function drawSpotlight(cr, box, colors, settings, icons) {
+    fillRoundedRectangle(cr, box.x, box.y, box.width, box.height, 10, colors.menu);
     drawSearch(cr, box.x + 10, box.y + 10, box.width - 20, 20, colors);
     cr.rectangle(box.x + 32, box.y + 15, 1.5, 10);
     setColor(cr, colors.text, 0.8);
@@ -207,17 +172,13 @@ function drawSpotlight(cr, box, colors, settings) {
     for (let index = 0; index < 4; index++) {
         const y = box.y + 40 + index * 22;
         if (index === 0) {
-            roundedRectangle(cr, box.x + 8, y - 3, box.width - 16, 20, 5);
-            setColor(cr, PREVIEW_SELECTED, 0.35);
-            cr.fill();
+            fillRoundedRectangle(cr, box.x + 8, y - 3, box.width - 16, 20, 5, PREVIEW_SELECTED, 0.35);
         }
-        drawIcon(cr, box.x + 14, y, 14, index);
+        icons(cr, index, box.x + 14, y, 14);
         drawLine(cr, box.x + 36, y + 5, box.width * (index % 2 ? 0.3 : 0.45), colors);
         drawLine(cr, box.x + 36, y + 11, box.width * 0.22, colors, 3);
         if (indicators && index === 0) {
-            roundedRectangle(cr, box.x + 10, y + 4, 2, 6, 1);
-            setColor(cr, colors.text, 0.8);
-            cr.fill();
+            fillRoundedRectangle(cr, box.x + 10, y + 4, 2, 6, 1, colors.text, 0.8);
         }
     }
 }
@@ -261,7 +222,7 @@ export function addStartMenuPreview(page, settings, connectSettings) {
         label: _('Preview of the Start Menu'),
         height: 260,
         keys: PREVIEW_KEYS,
-        draw: (cr, _screen, width, height) => {
+        draw: (cr, _screen, width, height, _pointer, icons) => {
             const colors = previewColors(settings);
             const eleven = settings.get_boolean('windows-start-menu-enabled') && startButtonPlaced(settings);
             const spotlight = settings.get_boolean('spotlight-enabled');
@@ -270,11 +231,11 @@ export function addStartMenuPreview(page, settings, connectSettings) {
             const gap = eleven && spotlight ? 16 : 0;
             let x = (width - (eleven ? menuWidth : 0) - (spotlight ? spotlightWidth : 0) - gap) / 2;
             if (eleven) {
-                drawStartMenu(cr, {x, y: 14, width: menuWidth, height: height - 28}, colors, settings);
+                drawStartMenu(cr, {x, y: 14, width: menuWidth, height: height - 28}, colors, settings, icons);
                 x += menuWidth + gap;
             }
             if (spotlight)
-                drawSpotlight(cr, {x, y: 14, width: spotlightWidth, height: 132}, colors, settings);
+                drawSpotlight(cr, {x, y: 14, width: spotlightWidth, height: 132}, colors, settings, icons);
         },
     });
     connectSettings(Adw.StyleManager.get_default(), 'notify::dark', () => preview.redraw());
@@ -286,9 +247,7 @@ const MENU_SIZE = {width: 280, height: 260};
 const SPOTLIGHT_SIZE = {width: 240, height: 132};
 
 function drawTilePicture(cr, width, height, size, enabled, paint) {
-    roundedRectangle(cr, 0, 0, width, height, 10);
-    setColor(cr, BAR_PREVIEW_BACKDROP);
-    cr.fill();
+    fillRoundedRectangle(cr, 0, 0, width, height, 10, BAR_PREVIEW_BACKDROP);
     const scale = Math.min((width - 24) / size.width, (height - 20) / size.height);
     cr.pushGroup();
     cr.translate((width - size.width * scale) / 2, (height - size.height * scale) / 2);
@@ -301,10 +260,10 @@ function drawTilePicture(cr, width, height, size, enabled, paint) {
 function createFeatureTile(settings, connectSettings, {key, title, caption, label, size, paint}) {
     const featureSwitch = new Gtk.Switch({valign: Gtk.Align.CENTER, can_target: false, can_focus: false});
     settings.bind(key, featureSwitch, 'active', Gio.SettingsBindFlags.DEFAULT);
-    const area = new Gtk.DrawingArea({content_height: TILE_HEIGHT, hexpand: true, accessible_role: Gtk.AccessibleRole.IMG});
-    area.update_property([Gtk.AccessibleProperty.LABEL], [label]);
+    const area = createPreviewArea(label, TILE_HEIGHT);
+    const {paint: icons} = createAppIconPainter(area, connectSettings);
     area.set_draw_func((_area, cr, width, height) => {
-        drawTilePicture(cr, width, height, size, featureSwitch.active, box => paint(cr, box));
+        drawTilePicture(cr, width, height, size, featureSwitch.active, box => paint(cr, box, icons));
         cr.$dispose();
     });
     const text = new Gtk.Box({orientation: Gtk.Orientation.VERTICAL, hexpand: true, valign: Gtk.Align.CENTER});
@@ -335,7 +294,7 @@ export function addStartMenuFeatureTiles(page, settings, connectSettings) {
         caption: _('Replaces the app grid on the Start button'),
         label: _('Picture of the Eleven Start Menu'),
         size: MENU_SIZE,
-        paint: (cr, box) => drawStartMenu(cr, box, previewColors(settings), settings),
+        paint: (cr, box, icons) => drawStartMenu(cr, box, previewColors(settings), settings, icons),
     });
     const spotlight = createFeatureTile(settings, connectSettings, {
         key: 'spotlight-enabled',
@@ -343,7 +302,7 @@ export function addStartMenuFeatureTiles(page, settings, connectSettings) {
         caption: _('Search from anywhere with a shortcut'),
         label: _('Picture of Spotlight Search'),
         size: SPOTLIGHT_SIZE,
-        paint: (cr, box) => drawSpotlight(cr, box, previewColors(settings), settings),
+        paint: (cr, box, icons) => drawSpotlight(cr, box, previewColors(settings), settings, icons),
     });
     const row = new Gtk.Box({spacing: 12, homogeneous: true});
     row.append(eleven.tile);
