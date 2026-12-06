@@ -9,11 +9,12 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 import {BAR_PREVIEW_BACKDROP, previewBarThickness, previewIconSize} from './barAppearancePreview.js';
 import {bindPanelLabels, watchPanelLabels} from './panelLabels.js';
 import {fillRoundedRectangle, roundedRectangle, setColor} from './choiceCards.js';
-import {addToggleButtons, alignSwitchColumn, createSwitchRow} from './preferencesWidgets.js';
+import {addToggleButtons, alignSwitchColumn, createSwitchExpanderRow, createSwitchRow} from './preferencesWidgets.js';
 import {createPreviewArea, setPreviewLabel, trackPreviewPointer} from './featurePreview.js';
 import {BAR_PREVIEW_APPS, drawBarItems, fitBarToItems} from './barItems.js';
 import {createPreviewIconLookup, createStartIconLookup} from './previewIcons.js';
 import {addSliderRow} from './sliderRow.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 import {positionIsVertical} from '../shared/panelPositionUtils.js';
 import {taskbarIconButtonWidth} from '../shared/panelSizing.js';
 
@@ -84,6 +85,22 @@ export function addCardSwitch(card, settings, {key, title, tooltip, iconName}) {
     const row = createSwitchRow(settings, {key, title});
     row.tooltip_text = tooltip;
     card.add(addIcon(row, iconName));
+    return row;
+}
+
+export function expanderRows(expander) {
+    return alignSwitchColumn(row => expander.add_row(row), row => expander.remove(row));
+}
+
+export function createCardSwitchExpander(settings, {key, title, tooltip, iconName}, connectSettings) {
+    const row = createSwitchExpanderRow(settings, {title, getKey: () => key}, connectSettings);
+    row.tooltip_text = tooltip;
+    return addIcon(row, iconName);
+}
+
+export function addCardSwitchExpander(card, settings, params, connectSettings) {
+    const row = createCardSwitchExpander(settings, params, connectSettings);
+    card.add(row);
     return row;
 }
 
@@ -388,6 +405,7 @@ export function addShapeSizeRows(page, size, settings, connectSettings, {dock, h
         key: snapKey,
         title: _('Snap to Screen Edge When Maximized'),
     }), 'window-maximize-symbolic');
+    snapRow.tooltip_text = _('Close the floating gap for maximized windows and stretch full-length layouts to the screen edge');
     maximized.add(snapRow);
     const windowGapRow = addIcon(addSliderRow(maximized, settings, {
         key: `${prefix}-floating-window-gap`,
@@ -415,12 +433,10 @@ export function addShapeSizeRows(page, size, settings, connectSettings, {dock, h
         maximized.group.visible = floating;
         const windowsAllowed = !settings.get_boolean(keys.autoHideKey) &&
             !settings.get_boolean(keys.dodgeKey);
-        snapRow.sensitive = windowsAllowed;
-        snapRow.tooltip_text = windowsAllowed
-            ? _('Close the floating gap for maximized windows and stretch full-length layouts to the screen edge')
-            : _('Unavailable while auto-hide or dodge windows is enabled');
+        const reason = windowsAllowed ? '' : _('Needs Visibility set to Always Shown');
+        setUnavailableReason(snapRow, reason);
         windowGapRow.visible = !settings.get_boolean(snapKey);
-        windowGapRow.sensitive = windowsAllowed;
+        setUnavailableReason(windowGapRow, reason);
     };
     for (const key of [...keys.watched, snapKey, keys.autoHideKey, keys.dodgeKey, 'default-gnome-panel'])
         connectSettings(settings, `changed::${key}`, sync);

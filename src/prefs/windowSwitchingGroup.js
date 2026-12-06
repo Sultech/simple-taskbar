@@ -11,7 +11,7 @@ import {
     drawPreviewPointer,
     drawPreviewScreen,
 } from './featurePreview.js';
-import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addCardSwitch, addCardSwitchExpander, addIcon, expanderRows} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 
 const CARD = [0.36, 0.36, 0.38];
@@ -124,13 +124,14 @@ function addWindowSwitchingPreview(page, settings, connectSettings) {
 export function addWindowSwitchingGroup(page, settings, connectSettings) {
     addWindowSwitchingPreview(page, settings, connectSettings);
     const card = addCardGroup(page, {title: _('Alt-Tab Switcher')});
-    const enabledSwitch = addCardSwitch(card, settings, {
+    const enabledSwitch = addCardSwitchExpander(card, settings, {
         key: 'grid-alt-tab-enabled',
         title: _('Grid Alt-Tab'),
         tooltip: _('Replace GNOME’s application switcher with a grid of live window previews'),
         iconName: 'focus-windows-symbolic',
-    });
-    const cardSizeRow = addSliderRow(card, settings, {
+    }, connectSettings);
+    const options = expanderRows(enabledSwitch);
+    const cardSizeRow = addSliderRow(options, settings, {
         key: 'grid-alt-tab-max-card-size',
         title: _('Maximum Preview Size'),
         lower: 120,
@@ -139,31 +140,22 @@ export function addWindowSwitchingGroup(page, settings, connectSettings) {
     }, connectSettings);
     cardSizeRow.tooltip_text = _('Largest preview height in pixels; widths follow each window’s shape');
     addIcon(cardSizeRow, 'zoom-in-symbolic');
-    const dependentRows = [
-        cardSizeRow,
-        addCardSwitch(card, settings, {
-            key: 'grid-alt-tab-isolate-workspaces',
-            title: _('Isolate Workspaces'),
-            tooltip: _('Show windows from the current workspace instead of all workspaces'),
-            iconName: 'preferences-desktop-multitasking-symbolic',
-        }),
-        addCardSwitch(card, settings, {
-            key: 'grid-alt-tab-isolate-monitors',
-            title: _('Isolate Monitors'),
-            tooltip: _('Show only windows from the monitor displaying the switcher'),
-            iconName: 'video-display-symbolic',
-        }),
-        addCardSwitch(card, settings, {
-            key: 'grid-alt-tab-show-on-primary-monitor',
-            title: _('Show on Primary Monitor'),
-            tooltip: _('Always display the switcher on the primary monitor'),
-            iconName: 'preferences-desktop-display-symbolic',
-        }),
-    ];
-    const syncRows = () => {
-        for (const row of dependentRows)
-            row.visible = enabledSwitch.active;
-    };
-    enabledSwitch.connect('notify::active', syncRows);
-    syncRows();
+    addCardSwitch(options, settings, {
+        key: 'grid-alt-tab-isolate-workspaces',
+        title: _('Isolate Workspaces'),
+        tooltip: _('Show windows from the current workspace instead of all workspaces'),
+        iconName: 'preferences-desktop-multitasking-symbolic',
+    });
+    addCardSwitch(options, settings, {
+        key: 'grid-alt-tab-isolate-monitors',
+        title: _('Isolate Monitors'),
+        tooltip: _('Show only windows from the monitor displaying the switcher'),
+        iconName: 'video-display-symbolic',
+    });
+    addCardSwitch(options, settings, {
+        key: 'grid-alt-tab-show-on-primary-monitor',
+        title: _('Show on Primary Monitor'),
+        tooltip: _('Always display the switcher on the primary monitor'),
+        iconName: 'preferences-desktop-display-symbolic',
+    });
 }

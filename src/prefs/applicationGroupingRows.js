@@ -8,7 +8,7 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 import {positionIsVertical} from '../shared/panelPositionUtils.js';
 import {addApplicationLabelRows} from './applicationLabelRows.js';
 import {addGroupingPreview} from './applicationGroupingPreview.js';
-import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addCardSwitch, addIcon, expanderRows} from './panelShapeRows.js';
 import {addComboRow} from './preferencesWidgets.js';
 
 const COMBINE_KEY = 'combine-app-buttons-mode';
@@ -27,7 +27,7 @@ function addPinnedApps(page, settings, connectSettings, dock) {
         tooltip_text: _('Choose how pinned and running applications appear'),
     });
     card.add(addIcon(options, 'view-pin-symbolic'));
-    const rows = {add: row => options.add_row(row)};
+    const rows = expanderRows(options);
     const hidePinnedTooltip = dock
         ? _('Show pinned Dock applications only while they are running')
         : _('Show pinned applications only while they are running');

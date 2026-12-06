@@ -26,7 +26,7 @@ import {
     createSwitchRow,
 } from './preferencesWidgets.js';
 import {bindBarLabels, bindPanelLabels} from './panelLabels.js';
-import {addCardGroup, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addIcon, expanderRows} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 
 function getApplicationClickAnimationChoices() {
@@ -167,7 +167,7 @@ function addAppIconScrollCard(page, settings, connectSettings) {
         tooltip_text: _('Choose how quickly scrolling over an app icon can repeat'),
     });
     card.add(addIcon(timing, 'preferences-system-time-symbolic'));
-    const rows = {add: row => timing.add_row(row)};
+    const rows = expanderRows(timing);
     const follow = createSwitchRow(settings, {
         key: 'scroll-icon-follow-panel-delay',
         title: '',
@@ -358,7 +358,7 @@ export function addApplicationInteractionGroup({
     }
     const syncAnimationOptionsSensitivity = () => {
         const enabled = !settings.get_boolean('windows-xp-theme-enabled');
-        hoverAnimationTypeRow.sensitive = enabled;
+        hoverAnimationTypeRow.visible = enabled;
         const type = settings.get_string(
             'animate-appicon-hover-animation-type'
         );

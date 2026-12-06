@@ -24,6 +24,7 @@ import {
 } from '../shared/panelModeProfiles.js';
 import {alternativePanelPosition} from '../shared/panelPositionUtils.js';
 import {addSliderRow} from './sliderRow.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 import {addBarAxisIcon, addBarLayoutRows, addBarPreview, addCardGroup, addIcon, addShapeSizeRows} from './panelShapeRows.js';
 
 const DOCK_PANEL_HEIGHT_KEY = 'dock-panel-height';
@@ -162,8 +163,8 @@ export function addDockAppearanceGroup({
         const available = dockAvailable();
         const {blur: blurSubtitle, blocked: blockedText} = dockBlurSubtitles[dockBlurMode()];
         const blurAvailable = dockBlurAvailable();
-        dockPanelBlurSwitch.sensitive = available && blurAvailable;
-        dockPanelBlurSwitch.subtitle = blurAvailable ? '' : blurSubtitle;
+        setUnavailableReason(dockPanelBlurSwitch, blurAvailable ? '' : blurSubtitle);
+        dockPanelBlurSwitch.sensitive &&= available;
         dockPanelBlurSwitch.tooltip_text = blurAvailable ? blurSubtitle : null;
         transparency.sync(available, blocked, blockedText);
     };
@@ -180,7 +181,7 @@ export function addDockAppearanceGroup({
         const fullWidthDock = settings.get_boolean('dock-panel-mode');
         dockPanelHeightFollowSwitch.visible = fullWidthDock;
         dockPanelHeightRow.visible = fullWidthDock;
-        dockPanelHeightRow.sensitive = !dockPanelHeightFollowsIcons();
+        setUnavailableReason(dockPanelHeightRow, dockPanelHeightFollowsIcons() ? _('Set by Match Thickness to Icon Size') : '');
         syncTransparencyControls();
         syncCustomColorControls();
     };

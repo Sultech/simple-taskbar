@@ -5,11 +5,13 @@ import Gio from 'gi://Gio';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
-import {START_BUTTON_LOCATION_KEY, clockStyleKey, startButtonAlignmentKey} from '../shared/panelModeSettings.js';
+import {START_BUTTON_LOCATION_KEY, clockStyleKey, dynamicTaskbarEnabled, startButtonAlignmentKey, startButtonInPanel} from '../shared/panelModeSettings.js';
 import {startButtonPlaced, startButtonPositionChoosable} from '../shared/startButtonLocation.js';
 import {bindPanelLabels} from './panelLabels.js';
-import {addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardSwitch, addCardSwitchExpander, addIcon, expanderRows} from './panelShapeRows.js';
 import {addColorRow, addComboRow, addToggleChoiceRow, createStateChoiceRow, createSwitchRow} from './preferencesWidgets.js';
+import {setUnavailableReason} from './availabilityNotices.js';
+import {isDefaultPanelWithoutDock} from '../shared/panelModeProfiles.js';
 import {addSliderRow} from './sliderRow.js';
 
 export function addClockOptionRows(rows, settings, connectSettings) {
@@ -116,13 +118,13 @@ export function addShowDesktopOptionRows(rows, settings, connectSettings) {
         tooltip: _('Leave the button undrawn while it stays clickable and still highlights on hover'),
         iconName: 'view-conceal-symbolic',
     });
-    const customColorSwitch = addCardSwitch(rows, settings, {
+    const customColorSwitch = addCardSwitchExpander(rows, settings, {
         key: 'show-desktop-button-custom-line-color-enabled',
         title: _('Custom Separator Color'),
         tooltip: _('Use a chosen color for the Show Desktop separator'),
         iconName: 'color-select-symbolic',
-    });
-    const colorRow = addColorRow(rows, settings, {
+    }, connectSettings);
+    const colorRow = addColorRow(expanderRows(customColorSwitch), settings, {
         key: 'show-desktop-button-custom-line-color',
         title: _('Separator Color'),
     }, connectSettings);
@@ -130,11 +132,23 @@ export function addShowDesktopOptionRows(rows, settings, connectSettings) {
     const sync = () => {
         const drawn = !settings.get_boolean('show-desktop-button-invisible');
         customColorSwitch.visible = drawn;
-        colorRow.visible = drawn && settings.get_boolean('show-desktop-button-custom-line-color-enabled');
     };
-    for (const key of ['show-desktop-button-invisible', 'show-desktop-button-custom-line-color-enabled'])
-        connectSettings(settings, `changed::${key}`, sync);
+    connectSettings(settings, 'changed::show-desktop-button-invisible', sync);
     sync();
+}
+
+export function startButtonPositionReason(settings) {
+    if (startButtonPositionChoosable(settings))
+        return '';
+    if (dynamicTaskbarEnabled(settings))
+        return _('Not used with the Fit to Contents shape');
+    if (isDefaultPanelWithoutDock(settings) && !startButtonInPanel(settings))
+        return _('Needs Location set to Panel');
+    return _('Needs the Full Width shape');
+}
+
+export function startButtonPlacedReason(settings) {
+    return startButtonPlaced(settings) ? '' : _('Needs Location set to Panel');
 }
 
 export function addStartButtonOptionRows(rows, settings, connectSettings) {
@@ -150,10 +164,12 @@ export function addStartButtonOptionRows(rows, settings, connectSettings) {
         iconName: 'simple-taskbar-start-button-symbolic',
     });
     const sync = () => {
-        const available = startButtonPlaced(settings) && !settings.get_boolean('windows-xp-theme-enabled');
-        followSwitch.sensitive = available;
-        followSwitch.visible = startButtonPositionChoosable(settings);
-        startMenuSwitch.sensitive = available;
+        const windowsXp = settings.get_boolean('windows-xp-theme-enabled');
+        followSwitch.visible = !windowsXp;
+        startMenuSwitch.visible = !windowsXp;
+        const placedReason = startButtonPlacedReason(settings);
+        setUnavailableReason(followSwitch, placedReason || startButtonPositionReason(settings));
+        setUnavailableReason(startMenuSwitch, placedReason);
     };
     for (const key of [
         'default-gnome-panel',

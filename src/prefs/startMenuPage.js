@@ -24,15 +24,14 @@ import {bindPanelLabels} from './panelLabels.js';
 import {axisPanelPositions} from './panelPositionChoices.js';
 import {activePanelPosition} from '../shared/panelPositionUtils.js';
 import {SettingsSubpage} from './settingsSubpage.js';
-import {startButtonPlaced, startButtonPositionChoosable} from '../shared/startButtonLocation.js';
+import {startButtonPlaced} from '../shared/startButtonLocation.js';
 import {
     addComboRow,
     createBooleanChoiceRow,
     createCheckRow,
-    createSwitchExpanderRow,
     setButtonIcon,
 } from './preferencesWidgets.js';
-import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addCardSwitch, addIcon, createCardSwitchExpander} from './panelShapeRows.js';
 import {
     DISKS_APP_ID,
     LOGS_APP_ID,
@@ -44,7 +43,8 @@ import {
 import {addSliderRow} from './sliderRow.js';
 import {addStartMenuKeybindingRows} from './startMenuKeybindingsGroup.js';
 import {addStartMenuAppearanceRows} from './startMenuAppearanceGroup.js';
-import {createStartButtonAlignmentRow} from './panelItemOptionRows.js';
+import {createStartButtonAlignmentRow, startButtonPositionReason} from './panelItemOptionRows.js';
+import {addPageBanner, setUnavailableReason} from './availabilityNotices.js';
 import {createStartMenuFolderRows} from './startMenuFoldersGroup.js';
 import {addStartMenuFeatureTiles, addStartMenuPreview} from './startMenuPreview.js';
 
@@ -158,6 +158,7 @@ function addStartButtonRows({window, settings, connectSettings, page, topCard, e
         iconName: 'simple-taskbar-separator-symbolic',
     });
 
+    const banner = addPageBanner(page.page);
     const syncStartButtonRows = () => {
         const windowsXpTheme = settings.get_boolean('windows-xp-theme-enabled');
         const dockMode = settings.get_boolean('dock-mode');
@@ -165,29 +166,34 @@ function addStartButtonRows({window, settings, connectSettings, page, topCard, e
         const enabled = windowsStartMenuSwitch.active || gnomeStartButtonVisibleSwitch.active;
         const shown = enabled && startButtonPlaced(settings);
 
-        gnomeStartButtonVisibleSwitch.visible = !windowsStartMenuSwitch.active;
-        gnomeStartButtonVisibleSwitch.sensitive = !windowsXpTheme;
+        gnomeStartButtonVisibleSwitch.visible = !windowsXpTheme;
+        setUnavailableReason(gnomeStartButtonVisibleSwitch,
+            windowsStartMenuSwitch.active ? _('Not used while the Eleven Start Menu is on') : '');
         startLocationRow.visible = settings.get_boolean('default-gnome-panel');
         topCard.group.visible = gnomeStartButtonVisibleSwitch.visible || startLocationRow.visible;
         startLocationRow.tooltip_text = dockMode
             ? _('Place the Start button in the Dock or in the panel')
             : _('The Dock is off, so the Start button is hidden unless it is in the panel');
 
-        const positionChoosable = startButtonPositionChoosable(settings);
-        followAppAlignmentSwitch.visible = positionChoosable;
-        startPositionRow.visible = positionChoosable && !followAppAlignmentSwitch.active;
-        startButtonPaddingRow.visible = positionChoosable && (position === 'left' || position === 'right');
-        alignmentCard.group.sensitive = !windowsXpTheme;
-        appearanceCard.group.sensitive = !windowsXpTheme;
-        alignmentCard.group.visible = shown && [followAppAlignmentSwitch, startPositionRow, startButtonPaddingRow].some(row => row.visible);
-        appearanceCard.group.visible = shown;
+        const positionReason = shown ? startButtonPositionReason(settings) : '';
+        setUnavailableReason(followAppAlignmentSwitch, positionReason);
+        startPositionRow.visible = !followAppAlignmentSwitch.active;
+        setUnavailableReason(startPositionRow, positionReason);
+        startButtonPaddingRow.visible = position === 'left' || position === 'right';
+        setUnavailableReason(startButtonPaddingRow, positionReason);
+        for (const card of [alignmentCard, appearanceCard]) {
+            card.group.visible = !windowsXpTheme;
+            card.group.sensitive = shown;
+        }
 
-        if (shown)
-            page.page.description = '';
+        if (windowsXpTheme)
+            banner.showStyle(false);
+        else if (shown)
+            banner.show();
         else if (!startButtonPlaced(settings))
-            page.page.description = _('The Start button is hidden. Set Location to Panel to show it.');
+            banner.show(_('The Start button is hidden. Set Location to Panel to show it.'));
         else
-            page.page.description = _('The Start button is hidden. Turn on the Eleven Start Menu or the App Grid Button to show it.');
+            banner.show(_('The Start button is hidden. Turn on the Eleven Start Menu or the App Grid Button to show it.'));
     };
     for (const key of [
         ...START_BUTTON_POSITION_KEYS,
@@ -206,7 +212,7 @@ function addStartButtonRows({window, settings, connectSettings, page, topCard, e
 }
 
 
-function addStartMenuOptionRows({settings, connectSettings, card, followAppAlignmentSwitch, elevenEnabled, anyMenuEnabled, onMenuChanged}) {
+function addStartMenuOptionRows({settings, connectSettings, card, followAppAlignmentSwitch, needsElevenReason, anyMenuEnabled, onMenuChanged}) {
     const openToRow = createBooleanChoiceRow(settings, {
         key: 'start-menu-open-all-apps',
         title: _('Opens To'),
@@ -288,18 +294,22 @@ function addStartMenuOptionRows({settings, connectSettings, card, followAppAlign
     });
 
     const syncOptionRows = () => {
-        const eleven = elevenEnabled();
-        const openAll = settings.get_boolean('start-menu-open-all-apps');
+        const anyMenu = anyMenuEnabled();
+        const needsEleven = needsElevenReason();
+        const windowsXp = settings.get_boolean('windows-xp-theme-enabled');
         for (const row of [openToRow, allAppsViewRow, bottomBarRow, contextMenuRow])
-            row.visible = eleven;
-        pinnedRow.visible = eleven && !openAll;
+            setUnavailableReason(row, needsEleven);
+        setUnavailableReason(pinnedRow, needsEleven ||
+            (settings.get_boolean('start-menu-open-all-apps') ? _('Not used while Opens To is set to All Apps') : ''));
         for (const row of folderRows)
             row.visible = settings.get_boolean('start-menu-show-locations');
-        runningIndicatorsSwitch.sensitive = !settings.get_boolean('windows-xp-theme-enabled');
+        runningIndicatorsSwitch.visible = !windowsXp;
         const centered = effectiveStartButtonPosition(settings) === 'center' ||
             (settings.get_boolean('dock-mode') && !settings.get_boolean('dock-panel-mode') && !startButtonInPanel(settings));
-        centerStartMenuRow.visible = eleven && centered;
-        card.group.visible = anyMenuEnabled();
+        centerStartMenuRow.visible = !windowsXp;
+        setUnavailableReason(centerStartMenuRow, needsEleven ||
+            (centered || !anyMenu ? '' : _('Needs the Start button in the center')));
+        card.group.sensitive = anyMenu;
     };
     onMenuChanged(syncOptionRows);
     followAppAlignmentSwitch.connect('notify::active', syncOptionRows);
@@ -386,16 +396,17 @@ function contextMenuOptions(settings) {
 }
 
 function createContextMenuRow(settings, connectSettings) {
-    const row = createSwitchExpanderRow(settings, {
+    const row = createCardSwitchExpander(settings, {
+        key: 'start-menu-context-menu-enabled',
         title: _('Context Menu Shortcuts'),
-        getKey: () => 'start-menu-context-menu-enabled',
+        tooltip: _('Add system shortcuts to the menu shown when you right-click the Start button'),
+        iconName: 'open-menu-symbolic',
     }, connectSettings);
-    row.tooltip_text = _('Add system shortcuts to the menu shown when you right-click the Start button');
     for (const {available, ...option} of contextMenuOptions(settings)) {
         if (available)
             row.add_row(createCheckRow(settings, option));
     }
-    return addIcon(row, 'open-menu-symbolic');
+    return row;
 }
 
 export function addStartMenuPage({
@@ -438,6 +449,7 @@ export function addStartMenuPage({
             connectSettings(settings, `changed::${key}`, callback);
     };
     const anyMenuEnabled = () => elevenEnabled() || spotlightSwitch.active;
+    const needsElevenReason = () => elevenEnabled() || !anyMenuEnabled() ? '' : _('Needs the Eleven Start Menu');
     const onMenuChanged = callback => {
         onElevenChanged(callback);
         spotlightSwitch.connect('notify::active', callback);
@@ -461,7 +473,7 @@ export function addStartMenuPage({
         connectSettings,
         card: optionsCard,
         followAppAlignmentSwitch,
-        elevenEnabled,
+        needsElevenReason,
         anyMenuEnabled,
         onMenuChanged,
     });
@@ -480,11 +492,15 @@ export function addStartMenuPage({
         settings,
         connectSettings,
         card: keyboardCard,
-        elevenEnabled,
+        anyMenuEnabled,
+        needsElevenReason,
         onElevenChanged,
         spotlightSwitch,
     });
 
+    const optionsBanner = addPageBanner(menuOptionsSubpage.page);
+    const keyboardBanner = addPageBanner(keyboardSubpage.page);
+    const showGeneral = () => window._preferencesLayout.showPage(startMenuPage);
     const syncStartMenuAvailability = () => {
         const available = startButtonPlaced(settings);
         const xpTheme = settings.get_boolean('windows-xp-theme-enabled');
@@ -496,8 +512,16 @@ export function addStartMenuPage({
         else
             tiles.elevenTile.tooltip_text = '';
         preview.visible = anyMenuEnabled();
-        appearanceCard.group.visible = anyMenuEnabled();
-        keyboardCard.group.visible = anyMenuEnabled();
+        appearanceCard.group.sensitive = anyMenuEnabled();
+        keyboardCard.group.sensitive = anyMenuEnabled();
+        for (const banner of [optionsBanner, keyboardBanner]) {
+            if (!anyMenuEnabled())
+                banner.show(_('No Start menu is available'), {buttonLabel: _('Open General'), onActivate: showGeneral});
+            else if (xpTheme)
+                banner.showStyle(false);
+            else
+                banner.show();
+        }
     };
     onMenuChanged(syncStartMenuAvailability);
     connectSettings(settings, 'changed::windows-xp-theme-enabled', syncStartMenuAvailability);

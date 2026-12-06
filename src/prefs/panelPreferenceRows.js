@@ -19,6 +19,7 @@ import {bindPanelLabels} from './panelLabels.js';
 import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 import {windowDodgeModeChoices} from './windowDodgeGroup.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 
 const THEME_SYSTEM = 'system';
 
@@ -134,8 +135,8 @@ export function addTransparencyRows(group, settings, connectSettings, {
     const sync = () => {
         const {available, blocked, blockedText} = state;
         const current = blocked ? 'off' : mode();
-        modeRow.sensitive = available && !blocked;
-        modeRow.subtitle = blocked ? blockedText : '';
+        setUnavailableReason(modeRow, blocked ? blockedText : '');
+        modeRow.sensitive &&= available;
         levelRow.visible = current !== 'off';
         levelRow.sensitive = available;
         levelRow.title = current === 'dynamic' ? _('Level Near Windows') : _('Level');
@@ -229,8 +230,8 @@ export function addBackgroundRows(group, settings, connectSettings, {keyPrefix, 
             settings.set_boolean(enabledKey, false);
         const current = background();
         const usable = available && !blocked;
-        backgroundRow.sensitive = usable;
-        backgroundRow.subtitle = blocked ? blockedText : '';
+        setUnavailableReason(backgroundRow, blocked ? blockedText : '');
+        backgroundRow.sensitive &&= available;
         singleColorRow.visible = current === 'color';
         gradientColorsRow.visible = current === 'gradient';
         directionRow.visible = current === 'gradient';

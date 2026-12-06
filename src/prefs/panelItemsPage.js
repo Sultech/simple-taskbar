@@ -33,7 +33,8 @@ import {panelIsVertical} from '../shared/panelPositionUtils.js';
 import {axisPanelPositions} from './panelPositionChoices.js';
 import {addItemOrderGroups, connectItemMoveButtons, syncItemOrderRows} from './panelItemOrderRows.js';
 import {bindPanelLabels} from './panelLabels.js';
-import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addCardSwitch, addCardSwitchExpander, addIcon} from './panelShapeRows.js';
+import {addStyleBanner, setUnavailableReason} from './availabilityNotices.js';
 import {
     addClockOptionRows,
     addFocusedAppOptionRows,
@@ -60,6 +61,7 @@ export function addPanelItemsPage({
         previewTheme,
         getItems: () => previewItems(),
     });
+    addStyleBanner(page.page, settings, connectSettings, {windowsXp: true});
     const panelGroup = addCardGroup(page, {title: _('Buttons')});
 
     const autoSizeGroup = new Gtk.SizeGroup({mode: Gtk.SizeGroupMode.HORIZONTAL});
@@ -126,11 +128,7 @@ export function addPanelItemsPage({
     addIcon(panelButtonCornerRadiusRow, 'simple-taskbar-corner-radius-symbolic');
     panelGroup.add(addIcon(followAppHighlightSwitch, 'simple-taskbar-highlight-symbolic'));
     const syncPanelButtonPaddingSensitivity = () => {
-        const enabled = !settings.get_boolean('windows-xp-theme-enabled');
-        panelButtonPaddingRow.sensitive = enabled;
-        quickSettingsIconSpacingRow.sensitive = enabled;
-        followAppHighlightSwitch.sensitive = enabled;
-        panelButtonCornerRadiusRow.sensitive = enabled;
+        panelGroup.group.visible = !settings.get_boolean('windows-xp-theme-enabled');
         panelButtonCornerRadiusRow.visible = !settings.get_boolean(panelButtonsFollowAppHighlightKey(settings));
     };
     connectSettings(
@@ -177,11 +175,11 @@ export function addPanelItemsPage({
         ...moduleLabels['focused-app'],
         iconName: 'focus-windows-symbolic',
     });
-    addCardSwitch(modules, settings, {
+    const folderMenuRow = addCardSwitchExpander(modules, settings, {
         key: 'folder-menu-enabled',
         ...moduleLabels['folder-menu'],
         iconName: 'folder-symbolic',
-    });
+    }, connectSettings);
 
     const folderMenuLocationRow = new Adw.ActionRow({
         title: _('Folder Menu Location'),
@@ -193,7 +191,7 @@ export function addPanelItemsPage({
     });
     folderMenuLocationRow.add_suffix(chooseFolderButton);
     folderMenuLocationRow.activatable_widget = chooseFolderButton;
-    modules.add(folderMenuLocationRow);
+    folderMenuRow.add_row(folderMenuLocationRow);
 
     const updateFolderMenuRow = () => {
         const location = settings.get_string('folder-menu-uri');
@@ -205,13 +203,11 @@ export function addPanelItemsPage({
         } else {
             folderMenuLocationRow.subtitle = _('No folder selected');
         }
-        folderMenuLocationRow.visible = settings.get_boolean('folder-menu-enabled');
     };
     chooseFolderButton.connect('clicked', () => {
         selectFolderMenuLocation(window);
     });
     connectSettings(settings, 'changed::folder-menu-uri', updateFolderMenuRow);
-    connectSettings(settings, 'changed::folder-menu-enabled', updateFolderMenuRow);
     updateFolderMenuRow();
 
     const applicationsAreVisible = () => panelApplicationsVisible(settings, false);
@@ -606,6 +602,7 @@ export function addPanelItemsPage({
         rows('applications').setPositionLocked(!((!defaultPanel || runningWindows) && !windowsXpTheme &&
             !dynamicTaskbarEnabled(settings)));
         rows('system-menu').setPositionLocked(windowsXpTheme);
+        rows('start-button').setOptionsAvailable(!windowsXpTheme);
         rows('clock').setPositionLocked(windowsXpTheme);
         rows('clock').setOptionsAvailable(!windowsXpTheme && settings.get_boolean('clock-visible'));
         rows('start-button').setHideable((startInPanel || (!dockMode && !defaultPanel)) &&
@@ -615,7 +612,8 @@ export function addPanelItemsPage({
         rows('clock').setHideable(!windowsXpTheme);
         rows('folder-menu').setPositionLocked(windowsXpTheme);
         const focusedAppAvailable = !windowsXpTheme && !panelIsVertical(settings);
-        focusedAppModuleRow.sensitive = focusedAppAvailable;
+        focusedAppModuleRow.visible = !windowsXpTheme;
+        setUnavailableReason(focusedAppModuleRow, focusedAppAvailable || windowsXpTheme ? '' : _('Needs the top or bottom position'));
         rows('focused-app').setHideable(focusedAppAvailable);
         rows('focused-app').setPositionLocked(!focusedAppAvailable);
         rows('focused-app').setOptionsAvailable(focusedAppAvailable && settings.get_boolean('focused-app-visible'));

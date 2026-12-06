@@ -20,8 +20,10 @@ import {
     matchHighlightSizeParity,
     taskbarAppLabelsVisible,
 } from '../shared/panelSizing.js';
-import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
-import {addColorRow, alignSwitchColumn, createStateChoiceRow, createSwitchExpanderRow, createSwitchRow} from './preferencesWidgets.js';
+import {addCardGroup, addCardSwitch, addCardSwitchExpander, addIcon, expanderRows} from './panelShapeRows.js';
+import {setUnavailableReason} from './availabilityNotices.js';
+import {dynamicTaskbarEnabled} from '../shared/panelModeSettings.js';
+import {addColorRow, createStateChoiceRow, createSwitchRow} from './preferencesWidgets.js';
 import {addSliderRow} from './sliderRow.js';
 import {RUNNING_INDICATOR_RESERVE_SETTING_KEYS} from '../shared/runningIndicatorSettings.js';
 import {previewSizingSettings} from './barAppearancePreview.js';
@@ -38,13 +40,20 @@ const PANEL_SHAPE_KEYS = [
     'dock-position',
 ];
 
+function fitToIconReason(settings) {
+    if (settings.get_boolean(HIGHLIGHT_SIZE_SETTINGS.enabled))
+        return _('Not used while Custom Highlight Thickness is on');
+    if (highlightFitToIconHasEffect(settings))
+        return '';
+    const dock = settings.isDock || settings.get_boolean('dock-mode');
+    const fullWidth = dock ? settings.get_boolean('dock-panel-mode') : !dynamicTaskbarEnabled(settings);
+    return fullWidth
+        ? _('Not used while Match Thickness to Icon Size is on')
+        : _('Needs the Full Width shape');
+}
+
 function addExtentRow(card, settings, connectSettings, {keys, title, tooltip, sliderTitle, iconName, bounds, boundsKeys = []}) {
-    const expander = createSwitchExpanderRow(settings, {
-        title,
-        getKey: () => keys.enabled,
-    }, connectSettings);
-    expander.tooltip_text = tooltip;
-    card.add(addIcon(expander, iconName));
+    const expander = addCardSwitchExpander(card, settings, {key: keys.enabled, title, tooltip, iconName}, connectSettings);
     const [initialLower, initialUpper] = bounds(settings.get_int('icon-size'));
     addSliderRow(null, settings, {
         key: keys.size,
@@ -101,7 +110,7 @@ export function addHighlightGroups({page, groups, settings, connectSettings, doc
     });
     const options = new Adw.ExpanderRow({title: _('Highlight Options')});
     highlight.add(addIcon(options, 'view-more-symbolic'));
-    const optionRows = alignSwitchColumn(row => options.add_row(row), row => options.remove(row));
+    const optionRows = expanderRows(options);
     const thicknessRow = addExtentRow(optionRows, settings, connectSettings, {
         keys: HIGHLIGHT_SIZE_SETTINGS,
         title: _('Custom Highlight Thickness'),
@@ -110,14 +119,6 @@ export function addHighlightGroups({page, groups, settings, connectSettings, doc
         iconName: 'object-flip-vertical-symbolic',
         bounds: iconSize => [highlightSizeLowerBound(iconSize), highlightSizeUpperBound(iconSize)],
     });
-    const turnOffCompetingSize = (selected, competing) => {
-        if (settings.get_boolean(selected) && settings.get_boolean(competing))
-            settings.set_boolean(competing, false);
-    };
-    const {enabled: customThickness, followIcon} = HIGHLIGHT_SIZE_SETTINGS;
-    connectSettings(settings, `changed::${customThickness}`, () => turnOffCompetingSize(customThickness, followIcon));
-    connectSettings(settings, `changed::${followIcon}`, () => turnOffCompetingSize(followIcon, customThickness));
-    turnOffCompetingSize(customThickness, followIcon);
     const lengthRow = settings.isDefaultPanelWindows ? null : addExtentRow(optionRows, settings, connectSettings, {
         keys: HIGHLIGHT_LENGTH_SETTINGS,
         title: _('Custom Highlight Length'),
@@ -135,13 +136,13 @@ export function addHighlightGroups({page, groups, settings, connectSettings, doc
         tooltip: _('Highlight application icons under the pointer'),
         iconName: 'input-mouse-symbolic',
     });
-    const hoverExpander = createSwitchExpanderRow(settings, {
+    const hoverExpander = addCardSwitchExpander(optionRows, settings, {
+        key: CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled,
         title: _('Highlight Hovered Apps'),
-        getKey: () => CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled,
+        tooltip: _('Highlight application icons under the pointer'),
+        iconName: 'input-mouse-symbolic',
     }, connectSettings);
-    hoverExpander.tooltip_text = _('Highlight application icons under the pointer');
-    optionRows.add(addIcon(hoverExpander, 'input-mouse-symbolic'));
-    const hoverRows = {add: row => hoverExpander.add_row(row)};
+    const hoverRows = expanderRows(hoverExpander);
     for (const [key, title] of [
         [CLASSIC_HIGHLIGHT_SETTINGS.hoverColor, _('Hover Color')],
         [CLASSIC_HIGHLIGHT_SETTINGS.pressedColor, _('Pressed Color')],
@@ -154,13 +155,13 @@ export function addHighlightGroups({page, groups, settings, connectSettings, doc
         tooltip: _('Keep a highlight behind the application that owns the active window'),
         iconName: 'focus-windows-symbolic',
     });
-    const focusExpander = createSwitchExpanderRow(settings, {
+    const focusExpander = addCardSwitchExpander(optionRows, settings, {
+        key: CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled,
         title: _('Highlight the Focused App'),
-        getKey: () => CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled,
+        tooltip: _('Keep a highlight behind the application that owns the active window'),
+        iconName: 'focus-windows-symbolic',
     }, connectSettings);
-    focusExpander.tooltip_text = _('Keep a highlight behind the application that owns the active window');
-    optionRows.add(addIcon(focusExpander, 'focus-windows-symbolic'));
-    const focusRows = {add: row => focusExpander.add_row(row)};
+    const focusRows = expanderRows(focusExpander);
     const dominantSwitch = createSwitchRow(settings, {
         key: CLASSIC_HIGHLIGHT_SETTINGS.focusDominant,
         title: _('Use Icon Dominant Color'),
@@ -197,9 +198,12 @@ export function addHighlightGroups({page, groups, settings, connectSettings, doc
         radiusRow.visible = !windowsXp && !windows10 && (settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled) ||
             settings.get_boolean(CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled));
         thicknessRow.visible = !windows10;
-        fitToIconSwitch.visible = !windowsXp && !windows10 && highlightFitToIconHasEffect(settings);
-        if (lengthRow)
-            lengthRow.visible = !windows10 && !taskbarAppLabelsVisible(settings);
+        fitToIconSwitch.visible = !windowsXp && !windows10;
+        setUnavailableReason(fitToIconSwitch, fitToIconReason(settings));
+        if (lengthRow) {
+            lengthRow.visible = !windows10;
+            setUnavailableReason(lengthRow, taskbarAppLabelsVisible(settings) ? _('Not used while app labels are shown') : '');
+        }
     };
     for (const key of [
         'taskbar-highlight-style',
@@ -209,6 +213,7 @@ export function addHighlightGroups({page, groups, settings, connectSettings, doc
         CLASSIC_HIGHLIGHT_SETTINGS.focusDominant,
         CLASSIC_HIGHLIGHT_SETTINGS.hoverEnabled,
         CLASSIC_HIGHLIGHT_SETTINGS.focusEnabled,
+        HIGHLIGHT_SIZE_SETTINGS.enabled,
         ...(settings.isDefaultPanelWindows ? [] : PANEL_SHAPE_KEYS),
     ])
         connectSettings(settings, `changed::${key}`, sync);

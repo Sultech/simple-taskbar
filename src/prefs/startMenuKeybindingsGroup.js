@@ -2,12 +2,12 @@
 // Copyright (C) 2026 sultech
 
 import Adw from 'gi://Adw';
-import GObject from 'gi://GObject';
 import Gtk from 'gi://Gtk';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {openCustomShortcutDialog} from './preferencesDialogs.js';
 import {addCardSwitch, addIcon} from './panelShapeRows.js';
 import {setButtonIcon} from './preferencesWidgets.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 
 function createShortcutRow(window, settings, connectSettings, {title, key, fallbackAccelerator = ''}) {
     const label = new Gtk.ShortcutLabel({
@@ -41,8 +41,8 @@ function createShortcutRow(window, settings, connectSettings, {title, key, fallb
     return row;
 }
 
-export function addStartMenuKeybindingRows({window, settings, connectSettings, card, elevenEnabled,
-    onElevenChanged, spotlightSwitch}) {
+export function addStartMenuKeybindingRows({window, settings, connectSettings, card, anyMenuEnabled,
+    needsElevenReason, onElevenChanged, spotlightSwitch}) {
     const superKeyRow = addCardSwitch(card, settings, {
         key: 'start-menu-super-key',
         title: _('Super Opens Start Menu'),
@@ -78,16 +78,22 @@ export function addStartMenuKeybindingRows({window, settings, connectSettings, c
     });
     spotlightShortcutRow.tooltip_text = _('If GNOME’s input source switching uses the same shortcut, Spotlight takes it over while it is on');
     card.add(addIcon(spotlightShortcutRow, 'system-search-symbolic'));
-    spotlightSwitch.bind_property('active', spotlightShortcutRow, 'visible', GObject.BindingFlags.SYNC_CREATE);
 
     const updateShortcutRows = () => {
-        const eleven = elevenEnabled();
-        superKeyRow.visible = eleven;
-        superKeyRow.sensitive = !settings.get_boolean('windows-xp-theme-enabled');
-        superTabRow.visible = eleven;
-        overviewShortcutRow.visible = eleven && superKeyRow.active;
-        customShortcutRow.visible = eleven && !superKeyRow.active && !superTabRow.active;
+        const anyMenu = anyMenuEnabled();
+        const windowsXp = settings.get_boolean('windows-xp-theme-enabled');
+        const needsEleven = needsElevenReason();
+        superKeyRow.visible = !windowsXp;
+        setUnavailableReason(superKeyRow, needsEleven);
+        setUnavailableReason(superTabRow, needsEleven);
+        overviewShortcutRow.visible = superKeyRow.active;
+        setUnavailableReason(overviewShortcutRow, needsEleven);
+        customShortcutRow.visible = !windowsXp;
+        setUnavailableReason(customShortcutRow, needsEleven ||
+            (anyMenu && (superKeyRow.active || superTabRow.active) ? _('Not used while Super or Super+Tab opens the Start Menu') : ''));
+        setUnavailableReason(spotlightShortcutRow, spotlightSwitch.active || !anyMenu ? '' : _('Needs Spotlight'));
     };
+    spotlightSwitch.connect('notify::active', updateShortcutRows);
     superKeyRow.connect('notify::active', () => {
         if (superKeyRow.active && superTabRow.active)
             settings.set_boolean('start-menu-super-tab', false);

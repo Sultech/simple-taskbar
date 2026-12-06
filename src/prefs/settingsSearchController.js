@@ -210,8 +210,8 @@ export class SettingsSearchController {
                             path.splice(context.path.length, 0, parent.title);
                     }
                 }
-                const subtitle = widget instanceof Adw.ActionRow || widget instanceof Adw.ExpanderRow
-                    ? widget.subtitle : '';
+                const subtitle = (widget instanceof Adw.ActionRow || widget instanceof Adw.ExpanderRow) &&
+                    !widget._unavailableReason ? widget.subtitle : '';
                 const labels = [...path, ...context.keywords, title, subtitle, widget.tooltip_text];
                 for (const child of widgets(widget)) {
                     if (child instanceof Gtk.DropDown) {
@@ -258,6 +258,10 @@ export class SettingsSearchController {
     _unavailableReason(widget, context, shown) {
         if (!context.available)
             return _('Not available in the current mode');
+        for (let current = widget; current; current = current.get_parent()) {
+            if (current._unavailableReason)
+                return current._unavailableReason;
+        }
         const expander = this._switchedOffExpander(widget);
         if (expander)
             return _('Turn on %s first').replace('%s', expander.title);

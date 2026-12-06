@@ -6,9 +6,10 @@ import Adw from 'gi://Adw';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {CLICK_ACTION, HOVER_ACTION, normalizeLegacyMiddleClickAction} from '../shared/interactionActions.js';
-import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addCardSwitch, addIcon, expanderRows} from './panelShapeRows.js';
 import {addComboRow} from './preferencesWidgets.js';
 import {addSliderRow} from './sliderRow.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 
 function clickActionLabels() {
     return {
@@ -94,7 +95,8 @@ export function addClickActionsCard(page, settings, connectSettings) {
     addIcon(click, 'input-mouse-symbolic');
     if (settings.isDefaultPanelWindows) {
         const sync = () => {
-            click.visible = settings.get_string('combine-app-buttons-mode') === 'when-full';
+            setUnavailableReason(click, settings.get_string('combine-app-buttons-mode') === 'when-full'
+                ? '' : _('Needs Combine Windows set to Only When Full'));
         };
         connectSettings(settings, 'changed::combine-app-buttons-mode', sync);
         sync();
@@ -103,7 +105,7 @@ export function addClickActionsCard(page, settings, connectSettings) {
     const otherActions = new Adw.ExpanderRow({title: _('Other Click Actions')});
     otherActions.tooltip_text = _('Configure modifier-click and middle-click actions');
     card.add(addIcon(otherActions, 'view-more-symbolic'));
-    const rows = {add: row => otherActions.add_row(row)};
+    const rows = expanderRows(otherActions);
     const choices = getClickActionOptionChoices();
     for (const {tooltip, ...options} of clickActionRows()) {
         const row = addComboRow(rows, settings, {...options, choices}, connectSettings);
@@ -119,7 +121,7 @@ export function addPreviewOptionsRow(card, settings, connectSettings) {
         tooltip_text: _('Set the timing and actions for window previews'),
     });
     card.add(addIcon(options, 'view-dual-symbolic'));
-    const rows = {add: row => options.add_row(row)};
+    const rows = expanderRows(options);
     for (const [key, title, tooltip] of [
         ['show-window-previews-timeout', _('Time Before Showing'), _('Delay in milliseconds before opening a preview')],
         ['leave-timeout', _('Time Before Hiding'), _('Delay in milliseconds before closing a preview')],

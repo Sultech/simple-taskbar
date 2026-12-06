@@ -79,23 +79,16 @@ function addBarSettingsPage({
             dockButton.active = true;
         dockWasAvailable = dockVisible;
         clamp.visible = panelVisible && dockVisible;
-        const available = panelVisible || dockVisible;
+        const available = (panelVisible || dockVisible) &&
+            (availableInWindowsXp || !settings.get_boolean('windows-xp-theme-enabled'));
         if (parentSection)
             row.visible = available;
         else
             layout.setSectionVisible(section, available);
     };
-    for (const key of ['dock-mode', ...panelAvailabilityKeys])
+    for (const key of ['dock-mode', 'windows-xp-theme-enabled', ...panelAvailabilityKeys])
         connectSettings(settings, `changed::${key}`, syncMode);
     syncMode();
-
-    const syncAvailability = () => {
-        row.sensitive = !settings.get_boolean('windows-xp-theme-enabled');
-    };
-    if (!availableInWindowsXp) {
-        connectSettings(settings, 'changed::windows-xp-theme-enabled', syncAvailability);
-        syncAvailability();
-    }
     const selectTab = forDock => {
         const button = dockAvailable() && (forDock || !panelAvailable()) ? dockButton : panelButton;
         button.active = true;

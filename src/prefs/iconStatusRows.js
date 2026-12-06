@@ -8,12 +8,11 @@ import {
     NOTIFICATION_BADGE_SETTINGS,
     PROGRESS_BAR_SETTINGS,
 } from '../shared/iconOverlaySettings.js';
-import {addIcon} from './panelShapeRows.js';
+import {addIcon, createCardSwitchExpander, expanderRows} from './panelShapeRows.js';
 import {
     addColorRow,
     addComboRow,
     createStateChoiceRow,
-    createSwitchExpanderRow,
 } from './preferencesWidgets.js';
 import {addSliderRow} from './sliderRow.js';
 
@@ -30,12 +29,13 @@ function addBooleanChoice(rows, settings, connectSettings, {key, title, tooltip,
 }
 
 export function createProgressBarRow(settings, connectSettings) {
-    const expander = createSwitchExpanderRow(settings, {
+    const expander = createCardSwitchExpander(settings, {
+        key: 'show-progress-bars',
         title: _('Show Progress Bars'),
-        getKey: () => 'show-progress-bars',
+        tooltip: _('Display file transfer and install progress on application icons'),
+        iconName: 'content-loading-symbolic',
     }, connectSettings);
-    expander.tooltip_text = _('Display file transfer and install progress on application icons');
-    const rows = {add: row => expander.add_row(row)};
+    const rows = expanderRows(expander);
     addBooleanChoice(rows, settings, connectSettings, {
         key: PROGRESS_BAR_SETTINGS.followIndicatorColors,
         title: _('Color'),
@@ -68,16 +68,17 @@ export function createProgressBarRow(settings, connectSettings) {
         connectSettings(settings, `changed::${key}`, sync);
     sync();
     expander.expanded = false;
-    return addIcon(expander, 'content-loading-symbolic');
+    return expander;
 }
 
 export function createNotificationBadgeRow(settings, connectSettings) {
-    const expander = createSwitchExpanderRow(settings, {
+    const expander = createCardSwitchExpander(settings, {
+        key: 'show-notification-badges',
         title: _('Show Notification Badges'),
-        getKey: () => 'show-notification-badges',
+        tooltip: _('Display unread counts on application icons'),
+        iconName: 'preferences-system-notifications-symbolic',
     }, connectSettings);
-    expander.tooltip_text = _('Display unread counts on application icons');
-    const rows = {add: row => expander.add_row(row)};
+    const rows = expanderRows(expander);
     const sizeRow = addSliderRow(rows, settings, {
         key: NOTIFICATION_BADGE_SETTINGS.size,
         unit: '%',
@@ -100,5 +101,5 @@ export function createNotificationBadgeRow(settings, connectSettings) {
     }, connectSettings);
     addIcon(positionRow, 'find-location-symbolic');
     expander.expanded = false;
-    return addIcon(expander, 'preferences-system-notifications-symbolic');
+    return expander;
 }

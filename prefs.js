@@ -49,6 +49,7 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
             window._settingsSearch.destroy();
             window._settingsSearch = null;
             window._barPageTabs = null;
+            window._modesPage = null;
             window._preferencesLayout.destroy();
             window._preferencesLayout = null;
             settingsSignalTracker.destroy();
@@ -69,6 +70,7 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         ];
 
         const modesPage = addModesPage({window, settings, createSettings, connectSettings});
+        window._modesPage = modesPage;
 
         const layout = window._preferencesLayout;
         const size = addSizePage({window, settings, connectSettings});
@@ -78,15 +80,18 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         const autoHide = addAutoHidePage({window, settings, connectSettings});
         const items = addItemsPage({window, settings, connectSettings});
         const barBehavior = addBarBehaviorPage({window, settings, connectSettings});
-        const startMenuPage = new Adw.PreferencesPage({
-            title: _('Start Menu'),
-            icon_name: 'view-app-grid-symbolic',
-        });
         const startMenuSection = layout.addSection({
+            title: _('Start Menu'),
+            iconName: 'view-app-grid-symbolic',
+        });
+        const startMenuPage = new Adw.PreferencesPage({title: _('General')});
+        const startMenuRow = layout.addSubpage(startMenuSection, {
             title: startMenuPage.title,
-            iconName: startMenuPage.icon_name,
+            tooltip: _('Choose the menus and set up the Start button'),
+            iconName: 'simple-taskbar-start-button-symbolic',
             page: startMenuPage,
         });
+        window._settingsSearch.addSubpage({page: startMenuPage, row: startMenuRow});
         const startMenu = addStartMenuPage({
             window,
             page: startMenuPage,
@@ -119,9 +124,7 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
             createSettings,
             blurMyShellPanelBlurEnabled,
             previewTheme: previewThemes.panel,
-            iconSizeRow: icons.iconSizeRow,
             iconSpacingRow: icons.iconSpacingRow,
-            iconEdgePaddingRow: icons.iconEdgePaddingRow,
             appAlignmentRow: icons.appAlignmentRow,
         });
         blurMyShell.setPanelSyncs(
@@ -196,7 +199,6 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
         addAboutPage(window, this.path);
         window._settingsSearch.setPages([
             modesPage,
-            startMenuPage,
             profilesPage,
         ]);
         layout.attach();

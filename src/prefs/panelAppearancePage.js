@@ -21,6 +21,7 @@ import {
     addTransparencyRows,
 } from './panelPreferenceRows.js';
 import {createPanelThicknessSizing} from './panelThicknessSizing.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 import {addSliderRow} from './sliderRow.js';
 import {bindPanelLabels} from './panelLabels.js';
 import {addBarAxisIcon, addBarLayoutRows, addBarPreview, addCardGroup, addIcon, addShapeSizeRows} from './panelShapeRows.js';
@@ -35,9 +36,7 @@ export function addPanelAppearancePage({
     createSettings,
     blurMyShellPanelBlurEnabled,
     previewTheme,
-    iconSizeRow,
     iconSpacingRow,
-    iconEdgePaddingRow,
     appAlignmentRow,
 }) {
     const barLayout = addBarLayoutRows(sizePage, settings, connectSettings, {
@@ -88,7 +87,7 @@ export function addPanelAppearancePage({
     ]);
     addBarAxisIcon(panelHeightRow, settings, connectSettings, 'panel-position', ['object-flip-vertical-symbolic', 'object-flip-horizontal-symbolic']);
     barLayout.size.add(addIcon(panelHeightFollowSwitch, 'zoom-fit-best-symbolic'));
-    const maximizedGroup = addShapeSizeRows(sizePage, barLayout.size, settings, connectSettings, {
+    addShapeSizeRows(sizePage, barLayout.size, settings, connectSettings, {
         dock: false,
         highlightAvailable: () => !settings.get_boolean('default-gnome-panel'),
     });
@@ -116,18 +115,12 @@ export function addPanelAppearancePage({
         const iconSpacing = settings.get_int('icon-spacing');
         if (iconSpacingRow.get_value() !== iconSpacing)
             iconSpacingRow.set_value(iconSpacing);
-        iconSizeRow.sensitive = !enabled;
-        iconSpacingRow.sensitive = !enabled;
-        iconEdgePaddingRow.sensitive = !enabled;
         const defaultPanel = settings.get_boolean('default-gnome-panel');
         const dynamic = dynamicTaskbarEnabled(settings);
         panelHeightFollowSwitch.visible = !defaultPanel && !dynamic;
         panelHeightRow.visible = !dynamic;
-        panelHeightRow.sensitive = !enabled && !panelHeightFollowsIcons();
-        for (const group of [...barLayout.groups, maximizedGroup])
-            group.sensitive = !enabled;
-        appAlignmentRow.sensitive = !enabled;
-        appAlignmentRow.visible = !dynamicTaskbarEnabled(settings) &&
+        setUnavailableReason(panelHeightRow, panelHeightFollowsIcons() ? _('Set by Match Thickness to Icon Size') : '');
+        appAlignmentRow.visible = !dynamic &&
             (!settings.get_boolean('dock-mode') ||
                 settings.get_boolean('dock-panel-mode'));
     };
@@ -156,8 +149,7 @@ export function addPanelAppearancePage({
 
     addBarPreview(appearancePage, settings, connectSettings, {dock: false, previewTheme});
     const blockedText = _('Disable Blur My Shell panel blur to use this option');
-    const windowsXpEnabled = () => settings.get_boolean('windows-xp-theme-enabled');
-    const themeGroup = addThemeCards(appearancePage, settings, connectSettings, {
+    addThemeCards(appearancePage, settings, connectSettings, {
         keyPrefix: '',
         tooltip: _('System matches the active GNOME Shell theme, independently of application colours'),
     });
@@ -170,40 +162,23 @@ export function addPanelAppearancePage({
         ],
     });
     const updateCustomPanelColorControls = () =>
-        customColor.sync(!windowsXpEnabled(), blurMyShellPanelBlurEnabled(), blockedText);
+        customColor.sync(true, blurMyShellPanelBlurEnabled(), blockedText);
 
     const transparencyCard = addCardGroup(appearancePage, {title: _('Transparency')});
     const transparency = addTransparencyRows(transparencyCard, settings, connectSettings, {
         keyPrefix: '',
         switchTooltip: [_('Make the taskbar background transparent'), _('Make the panel background transparent')],
     });
-    const updatePanelTransparencyControls = () => {
-        transparencyCard.group.sensitive = !windowsXpEnabled();
-        transparency.sync(!windowsXpEnabled(), blurMyShellPanelBlurEnabled(), blockedText);
-    };
+    const updatePanelTransparencyControls = () =>
+        transparency.sync(true, blurMyShellPanelBlurEnabled(), blockedText);
 
-    const syncPanelThemeControls = () => {
-        themeGroup.sensitive = !windowsXpEnabled();
-        colors.group.sensitive = !windowsXpEnabled();
-    };
-    connectSettings(settings, 'changed::windows-xp-theme-enabled', () => {
-        syncPanelThemeControls();
-        updateCustomPanelColorControls();
-        updatePanelTransparencyControls();
-    });
-    syncPanelThemeControls();
     updateCustomPanelColorControls();
     updatePanelTransparencyControls();
 
-    const bordersGroup = addBordersGroup(appearancePage, settings, connectSettings, {
+    addBordersGroup(appearancePage, settings, connectSettings, {
         keyPrefix: '',
         tooltip: [_('Display a thin border along the taskbar’s workspace-facing edge'), _('Display a thin border along the panel’s workspace-facing edge')],
     });
-    const syncPanelBorderControls = () => {
-        bordersGroup.sensitive = !windowsXpEnabled();
-    };
-    connectSettings(settings, 'changed::windows-xp-theme-enabled', syncPanelBorderControls);
-    syncPanelBorderControls();
 
     return {
         syncCustomColor: updateCustomPanelColorControls,

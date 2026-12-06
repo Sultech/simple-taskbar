@@ -5,6 +5,7 @@ import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions
 import {bindBarLabels, bindPanelLabels, panelLabel, watchPanelLabels} from './panelLabels.js';
 import {addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addToggleChoiceRow} from './preferencesWidgets.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 
 export function addStartMenuAppearanceRows({settings, connectSettings, card,
     blurMyShellPanelBlurEnabled, blurMyShellPopupBlurEnabled}) {
@@ -57,17 +58,16 @@ export function addStartMenuAppearanceRows({settings, connectSettings, card,
     const updateStartMenuTransparencyRow = () => {
         const panelBlur = blurMyShellPanelBlurEnabled();
         const popupBlur = blurMyShellPopupBlurEnabled();
-        followPanelTransparencySwitch.sensitive = !panelBlur && !popupBlur &&
-            !settings.get_boolean('windows-xp-theme-enabled');
+        followPanelTransparencySwitch.visible = !settings.get_boolean('windows-xp-theme-enabled');
         followPanelTransparencySwitch.tooltip_text = panelLabel(settings, followPanelTransparencyTooltip);
+        let reason = '';
         if (panelBlur && popupBlur)
-            followPanelTransparencySwitch.subtitle = _('Disable Blur My Shell panel and popup blur to use this option');
+            reason = _('Disable Blur My Shell panel and popup blur to use this option');
         else if (panelBlur)
-            followPanelTransparencySwitch.subtitle = _('Disable Blur My Shell panel blur to use this option');
+            reason = _('Disable Blur My Shell panel blur to use this option');
         else if (popupBlur)
-            followPanelTransparencySwitch.subtitle = _('Disable Blur My Shell popup blur to use this option');
-        else
-            followPanelTransparencySwitch.subtitle = '';
+            reason = _('Disable Blur My Shell popup blur to use this option');
+        setUnavailableReason(followPanelTransparencySwitch, reason);
     };
     watchPanelLabels(settings, connectSettings, updateStartMenuTransparencyRow);
 

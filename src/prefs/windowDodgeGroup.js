@@ -8,6 +8,7 @@ import {addComboRow, addToggleChoiceRow} from './preferencesWidgets.js';
 import {bindPanelLabels} from './panelLabels.js';
 import {addBarPreview, addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 
 export function windowDodgeModeChoices() {
     return [
@@ -201,7 +202,8 @@ export function addWindowDodgeGroup(
             row.visible = revealable;
         delayRow.visible = revealable && mode === AUTO_HIDE_REVEAL_MODE.DELAY;
         pressureRow.visible = revealable && mode === AUTO_HIDE_REVEAL_MODE.PRESSURE;
-        edgeRevealRow.visible = revealable && edgeReveal.isAvailable();
+        edgeRevealRow.visible = revealable;
+        setUnavailableReason(edgeRevealRow, edgeReveal.isAvailable() ? '' : _('Needs the Fit to Contents shape or Floating'));
         overviewRow.visible = autohide;
     };
     for (const key of [autohideKey, enabledKey, pointerRevealKey, keys.revealMode, ...edgeReveal.changedKeys, ...availabilityKeys])

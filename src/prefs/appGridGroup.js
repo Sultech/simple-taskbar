@@ -10,6 +10,7 @@ import {PREVIEW_SEARCH_BAR, addFeaturePreview} from './featurePreview.js';
 import {addCardGroup, addIcon} from './panelShapeRows.js';
 import {addSpinRow, addToggleChoiceRow} from './preferencesWidgets.js';
 import {extensionEnabled} from '../shared/settingsUtils.js';
+import {addPageBanner, setUnavailableReason} from './availabilityNotices.js';
 
 const V_SHELL_UUID = 'vertical-workspaces@G-dH.github.com';
 const AUTOMATIC_GRID = {columns: 8, rows: 3};
@@ -55,7 +56,8 @@ export function appGridSize(settings) {
 
 export function addAppGridGroup(page, settings, connectSettings) {
     const preview = addAppGridPreview(page, settings, connectSettings);
-    const card = addCardGroup(page);
+    const banner = addPageBanner(page.page);
+    const card = addCardGroup(page, {title: _('Grid')});
     const layoutRow = addToggleChoiceRow(card, settings, {
         key: 'app-grid-layout',
         title: _('Layout'),
@@ -86,11 +88,11 @@ export function addAppGridGroup(page, settings, connectSettings) {
     const syncRows = () => {
         const available = !extensionEnabled(shellSettings, V_SHELL_UUID);
         const custom = settings.get_string('app-grid-layout') === 'custom';
-        card.group.description = available ? '' : _('V-Shell manages the app grid while it is enabled');
-        preview.visible = available;
-        layoutRow.visible = available;
-        columnsRow.visible = available && custom;
-        rowsRow.visible = available && custom;
+        banner.show(available ? '' : _('Managed by V-Shell'));
+        preview.opacity = available ? 1 : 0.5;
+        setUnavailableReason(card.group, available ? '' : _('Turn V-Shell off to use these settings'));
+        columnsRow.visible = custom;
+        rowsRow.visible = custom;
     };
     connectSettings(settings, 'changed::app-grid-layout', syncRows);
     connectSettings(shellSettings, 'changed::enabled-extensions', syncRows);

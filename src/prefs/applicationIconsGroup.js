@@ -18,7 +18,8 @@ import {createNotificationBadgeRow, createProgressBarRow} from './iconStatusRows
 import {addRunningIndicatorPreview} from './runningIndicatorPreview.js';
 import {addApplicationIconPreview} from './applicationIconPreview.js';
 import {addApplicationInteractionGroup} from './applicationInteractionGroup.js';
-import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addCardSwitch, addCardSwitchExpander, addIcon, expanderRows} from './panelShapeRows.js';
+import {addStyleBanner, setUnavailableReason} from './availabilityNotices.js';
 import {addSliderRow} from './sliderRow.js';
 import {
     MAX_ICON_EDGE_PADDING,
@@ -36,12 +37,12 @@ import {
     addColorRow,
     addComboRow,
     addToggleChoiceRow,
-    createSwitchExpanderRow,
 } from './preferencesWidgets.js';
 
 function addApplicationIconControls({
     page,
     groups,
+    lockGroup,
     settings,
     connectSettings,
     panelPositions,
@@ -50,7 +51,7 @@ function addApplicationIconControls({
 }) {
     const group = addCardGroup(page, {title: _('Icon Layout')});
     const advanced = new Adw.ExpanderRow({title: _('Advanced Sizing')});
-    const advancedRows = {add: row => advanced.add_row(row)};
+    const advancedRows = expanderRows(advanced);
     groups.push(group.group);
 
     const defaultPanelSizing = settings.isDefaultPanelWindows
@@ -107,11 +108,11 @@ function addApplicationIconControls({
     );
     if (defaultPanelSizing)
         advancedRows.add(iconEdgePaddingRow);
-    const syncIconCardSensitivity = () => {
-        group.group.sensitive = !settings.get_boolean('windows-xp-theme-enabled');
+    const syncIconCardLock = () => {
+        lockGroup(group.group, settings.get_boolean('windows-xp-theme-enabled'));
     };
-    connectSettings(settings, 'changed::windows-xp-theme-enabled', syncIconCardSensitivity);
-    syncIconCardSensitivity();
+    connectSettings(settings, 'changed::windows-xp-theme-enabled', syncIconCardLock);
+    syncIconCardLock();
     const appAlignmentRow = addComboRow(
         group,
         settings,
@@ -144,12 +145,11 @@ function addApplicationIconControls({
 
     addHighlightGroups({page, groups, settings, connectSettings, dock: positionKey === 'dock-position'});
 
-    dockMinIconSizeRow.visible = !settings.isDefaultPanelWindows;
     const syncMinimumIconSize = () => {
         const enabled = !settings.isDefaultPanelWindows &&
             !settings.get_boolean('windows-xp-theme-enabled') &&
             !isDefaultPanelWithoutDock(settings);
-        dockMinIconSizeRow.sensitive = enabled;
+        dockMinIconSizeRow.visible = enabled;
         if (!enabled || settings.get_boolean('panel-profile-transition'))
             return;
 
@@ -175,9 +175,7 @@ function addApplicationIconControls({
     syncMinimumIconSize();
 
     return {
-        iconSizeRow,
         iconSpacingRow,
-        iconEdgePaddingRow,
         appAlignmentRow,
     };
 }
@@ -238,13 +236,13 @@ function addIndicatorControls({
         tooltip: _('Run indicators the full length of the application icon'),
         iconName: 'object-flip-horizontal-symbolic',
     });
-    const reserveRow = createSwitchExpanderRow(settings, {
+    const reserveRow = addCardSwitchExpander(layout, settings, {
+        key: RUNNING_INDICATOR_RESERVE_SETTINGS.enabled,
         title: _('Reserve Space'),
-        getKey: () => RUNNING_INDICATOR_RESERVE_SETTINGS.enabled,
+        tooltip: _('Add space beside indicators for Glass and Classic effects'),
+        iconName: 'simple-taskbar-side-padding-symbolic',
     }, connectSettings);
-    reserveRow.tooltip_text = _('Add space beside indicators for Glass and Classic effects');
-    layout.add(addIcon(reserveRow, 'simple-taskbar-side-padding-symbolic'));
-    const reserveRows = {add: row => reserveRow.add_row(row)};
+    const reserveRows = expanderRows(reserveRow);
     addCardSwitch(reserveRows, settings, {
         key: RUNNING_INDICATOR_RESERVE_SETTINGS.symmetrical,
         title: _('Symmetrical'),
@@ -293,17 +291,12 @@ function addIndicatorControls({
     addIcon(unfocusedColorRow, 'color-select-symbolic');
 
     const syncIndicatorControls = () => {
-        const blocked = settings.get_boolean('windows-xp-theme-enabled') ||
-            (!settings.isDefaultPanelWindows && isDefaultPanelWithoutDock(settings));
         const windows10Theme = settings.get_boolean('windows-10-theme-enabled');
         const style = settings.get_string('running-indicator-style');
         const custom = settings.get_boolean('custom-indicator-colors-enabled');
-        for (const group of [preview, layout.group, colors.group])
-            group.sensitive = !blocked;
-        styleRow.sensitive = !windows10Theme;
-        sizeRow.sensitive = !windows10Theme;
-        stretchSwitch.sensitive = !windows10Theme;
-        stretchSwitch.visible = runningIndicatorFillsLength(style);
+        styleRow.visible = !windows10Theme;
+        sizeRow.visible = !windows10Theme;
+        stretchSwitch.visible = !windows10Theme && runningIndicatorFillsLength(style);
         reserveRow.visible = runningIndicatorReserveIsPossible(
             activePanelPosition(settings),
             settings.get_string('running-indicator-position')
@@ -312,10 +305,7 @@ function addIndicatorControls({
         unfocusedColorRow.visible = custom;
     };
     for (const key of [
-        'windows-xp-theme-enabled',
         'windows-10-theme-enabled',
-        'default-gnome-panel',
-        'dock-mode',
         'dock-position',
         'panel-position',
         'running-indicator-position',
@@ -337,13 +327,13 @@ function addOverflowAndIsolationControls({
 }) {
     const card = addCardGroup(page, {title: _('Overflow and Isolation')});
     groups.push(card.group);
-    const overflow = addCardSwitch(card, settings, {
+    const overflow = addCardSwitchExpander(card, settings, {
         key: 'application-overflow-enabled',
         title: _('Enable Application Overflow'),
         tooltip: overflowTooltip,
         iconName: 'view-more-horizontal-symbolic',
-    });
-    const style = addComboRow(card, settings, {
+    }, connectSettings);
+    const style = addComboRow(expanderRows(overflow), settings, {
         key: 'application-overflow-style',
         title: _('Overflow Style'),
         choices: [
@@ -354,10 +344,8 @@ function addOverflowAndIsolationControls({
     addIcon(style, 'view-grid-symbolic');
     const syncOverflow = () => {
         overflow.visible = !settings.get_boolean('windows-xp-theme-enabled');
-        style.visible = overflow.visible && settings.get_boolean('application-overflow-enabled');
     };
-    for (const key of ['windows-xp-theme-enabled', 'application-overflow-enabled'])
-        connectSettings(settings, `changed::${key}`, syncOverflow);
+    connectSettings(settings, 'changed::windows-xp-theme-enabled', syncOverflow);
     syncOverflow();
 
     addCardSwitch(card, settings, {
@@ -386,9 +374,23 @@ function addApplicationSections({
     monitorTooltip,
 }) {
     const groups = [addApplicationIconPreview(pages.icons, settings, connectSettings, positionKey, previewTheme)];
+    const lockedGroups = new Set();
+    let sectionVisible = true;
+    const syncGroups = () => {
+        for (const group of groups)
+            group.visible = sectionVisible && !lockedGroups.has(group);
+    };
+    const lockGroup = (group, locked) => {
+        if (locked)
+            lockedGroups.add(group);
+        else
+            lockedGroups.delete(group);
+        group.visible = sectionVisible && !locked;
+    };
     const controls = addApplicationIconControls({
         page: pages.icons,
         groups,
+        lockGroup,
         settings,
         connectSettings,
         panelPositions,
@@ -428,8 +430,8 @@ function addApplicationSections({
         dock: positionKey === 'dock-position',
     });
     const setVisible = visible => {
-        for (const group of groups)
-            group.visible = visible;
+        sectionVisible = visible;
+        syncGroups();
     };
     return {controls, isolateMonitorsSwitch, setVisible};
 }
@@ -453,8 +455,8 @@ function addDockApplicationSections({pages, settings, connectSettings, panelPosi
         ),
     });
     const syncDockApplicationIcons = () => {
-        controls.appAlignmentRow.visible = settings.get_boolean('dock-mode') &&
-            settings.get_boolean('dock-panel-mode');
+        setUnavailableReason(controls.appAlignmentRow,
+            settings.get_boolean('dock-panel-mode') ? '' : _('Needs the Full Width shape'));
     };
     for (const key of ['dock-mode', 'dock-panel-mode'])
         connectSettings(settings, `changed::${key}`, syncDockApplicationIcons);
@@ -474,7 +476,8 @@ function addDefaultPanelApplicationSections({pages, settings, connectSettings, p
         monitorTooltip: _('Show running windows only on the panel for their monitor'),
     });
     const syncMonitorIsolation = () => {
-        isolateMonitorsSwitch.sensitive = settings.get_boolean('multi-monitor-panels');
+        setUnavailableReason(isolateMonitorsSwitch,
+            settings.get_boolean('multi-monitor-panels') ? '' : _('Needs Show Panel on All Monitors'));
     };
     connectSettings(settings, 'changed::multi-monitor-panels', syncMonitorIsolation);
     syncMonitorIsolation();
@@ -522,6 +525,10 @@ export function addApplicationIconsGroup({
         connectSettings(settings, `changed::${key}`, syncTaskbarApplicationIcons);
     syncTaskbarApplicationIcons();
     addDefaultPanelApplicationSections({pages: panelPages, settings, connectSettings, panelPositions, previewTheme: previewThemes.panel});
+    addStyleBanner(panelPages.icons.page, settings, connectSettings, {windowsXp: true, windows10: true});
+    addStyleBanner(panelPages.grouping.page, settings, connectSettings, {windowsXp: true});
+    addStyleBanner(panelPages.indicators.page, settings, connectSettings, {windows10: true});
+    addStyleBanner(panelPages.animations.page, settings, connectSettings, {windowsXp: true});
     addDockApplicationSections({
         pages: appPages.dock,
         settings,
@@ -531,9 +538,7 @@ export function addApplicationIconsGroup({
     });
 
     return {
-        iconSizeRow: controls.iconSizeRow,
         iconSpacingRow: controls.iconSpacingRow,
-        iconEdgePaddingRow: controls.iconEdgePaddingRow,
         appAlignmentRow: controls.appAlignmentRow,
         isolateMonitorsSwitch,
     };

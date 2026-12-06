@@ -14,7 +14,7 @@ import {
     drawPreviewPointer,
     drawPreviewScreen,
 } from './featurePreview.js';
-import {addCardGroup, addCardSwitch, addIcon} from './panelShapeRows.js';
+import {addCardGroup, addCardSwitch, addCardSwitchExpander, addIcon, expanderRows} from './panelShapeRows.js';
 import {addSliderRow} from './sliderRow.js';
 
 const ARROW_SPACE = 40;
@@ -94,13 +94,14 @@ export function addBottomHotEdgeGroup(page, settings, connectSettings) {
     addBottomHotEdgePreview(page, settings, connectSettings);
     const card = addCardGroup(page, {title: _('Hot Edge')});
     card.group.tooltip_text = _('These options apply to the mode that is currently active');
-    const enabledSwitch = addCardSwitch(card, settings, {
+    const enabledSwitch = addCardSwitchExpander(card, settings, {
         key: 'hot-edge-overview-enabled',
         title: _('Push Bottom Edge for Overview'),
         tooltip: _('Push the pointer against the bottom screen edge to toggle the Overview. Turns off pressure reveal.'),
         iconName: 'go-bottom-symbolic',
-    });
-    const pressureRow = addSliderRow(card, settings, {
+    }, connectSettings);
+    const options = expanderRows(enabledSwitch);
+    const pressureRow = addSliderRow(options, settings, {
         key: 'hot-edge-pressure-threshold',
         unit: 'px',
         title: _('Activation Pressure'),
@@ -110,27 +111,18 @@ export function addBottomHotEdgeGroup(page, settings, connectSettings) {
     }, connectSettings);
     pressureRow.tooltip_text = _('Pixels the pointer must travel past the bottom edge before the Overview opens');
     addIcon(pressureRow, 'go-down-symbolic');
-    const dependentRows = [
-        pressureRow,
-        addCardSwitch(card, settings, {
-            key: 'hot-edge-animation-enabled',
-            title: _('Ripple Animation'),
-            tooltip: _('Show a ripple when the bottom hot edge activates'),
-            iconName: 'media-playback-start-symbolic',
-        }),
-        addCardSwitch(card, settings, {
-            key: 'hot-edge-open-app-grid',
-            title: _('Open App Grid'),
-            tooltip: _('Open the app grid instead of the window overview'),
-            iconName: 'view-app-grid-symbolic',
-        }),
-    ];
-    const syncRows = () => {
-        for (const row of dependentRows)
-            row.visible = enabledSwitch.active;
-    };
-    enabledSwitch.connect('notify::active', syncRows);
-    syncRows();
+    addCardSwitch(options, settings, {
+        key: 'hot-edge-animation-enabled',
+        title: _('Ripple Animation'),
+        tooltip: _('Show a ripple when the bottom hot edge activates'),
+        iconName: 'media-playback-start-symbolic',
+    });
+    addCardSwitch(options, settings, {
+        key: 'hot-edge-open-app-grid',
+        title: _('Open App Grid'),
+        tooltip: _('Open the app grid instead of the window overview'),
+        iconName: 'view-app-grid-symbolic',
+    });
 
     const disablePressureWithHotEdge = () => disablePressureRevealForHotEdge(settings);
     for (const key of ['hot-edge-overview-enabled', 'panel-position', 'dock-position'])

@@ -17,6 +17,7 @@ import {startButtonVisible} from '../shared/startButtonLocation.js';
 import {previewSizingSettings} from './barAppearancePreview.js';
 import {createPanelOrderRow} from './preferencesWidgets.js';
 import {addStartButtonOptionRows} from './panelItemOptionRows.js';
+import {setUnavailableReason} from './availabilityNotices.js';
 
 export function addDockItemsPage({
     page,
@@ -158,7 +159,7 @@ export function addDockItemsPage({
             !settings.get_boolean('windows-xp-theme-enabled');
         for (const {group} of groups.values())
             group.sensitive = enabled;
-        rows.get('start-button').row.sensitive = !startButtonInPanel(settings);
+        setUnavailableReason(rows.get('start-button').row, startButtonInPanel(settings) ? _('Needs Location set to Dock') : '');
         rows.get('start-button').setPositionLocked(!(enabled &&
             settings.get_boolean('dock-panel-mode') &&
             !settings.get_boolean('start-button-follow-app-alignment')));
