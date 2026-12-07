@@ -21,6 +21,7 @@ import {
     panelButtonsFollowAppHighlightKey,
     panelButtonPaddingKey,
     startButtonAlignmentKey,
+    startButtonFollowsApplications,
     startButtonInPanel,
 } from '../shared/panelModeSettings.js';
 import {
@@ -456,7 +457,7 @@ export function addPanelItemsPage({
             return definition.fixedPosition;
 
         if (id === 'start-button' &&
-            followAppAlignmentSwitch.active) {
+            startButtonFollowsApplications(settings)) {
             return getPanelItemPosition('applications');
         }
 
@@ -598,7 +599,7 @@ export function addPanelItemsPage({
         panelOrderRows.get('applications').row.visible = !dockMode || runningWindows;
         const rows = id => panelOrderRows.get(id);
         rows('start-button').setPositionLocked(!((startInPanel || !defaultPanel) && !windowsXpTheme &&
-            !dynamicTaskbarEnabled(settings) && !followAppAlignmentSwitch.active));
+            !dynamicTaskbarEnabled(settings) && !startButtonFollowsApplications(settings)));
         rows('applications').setPositionLocked(!((!defaultPanel || runningWindows) && !windowsXpTheme &&
             !dynamicTaskbarEnabled(settings)));
         rows('system-menu').setPositionLocked(windowsXpTheme);

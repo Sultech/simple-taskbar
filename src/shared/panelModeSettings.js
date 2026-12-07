@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
+import {defaultPanelWindowsEnabled} from './panelApplicationVisibility.js';
+
 const GNOME_DATE_FORMAT = '%b %-e';
 const WINDOWS_DATE_FORMATS = {
     'day-month-year': '%d/%m/%Y',
@@ -100,11 +102,18 @@ export function windowsClockEnabled(settings) {
         settings.get_string(clockStyleKey(settings)) === 'windows';
 }
 
+export function startButtonFollowsApplications(settings) {
+    if (settings.isDock || !startButtonInPanel(settings))
+        return settings.get_boolean('start-button-follow-app-alignment');
+    return defaultPanelWindowsEnabled(settings) &&
+        settings.get_boolean('default-panel-start-button-follow-app-alignment');
+}
+
 export function panelStartButtonPosition(settings) {
     if (dynamicTaskbarEnabled(settings))
         return 'center';
 
-    return settings.get_boolean(startButtonAlignmentKey(settings, 'start-button-follow-app-alignment'))
+    return startButtonFollowsApplications(settings)
         ? settings.get_string('app-alignment')
         : settings.get_string(startButtonAlignmentKey(settings, 'start-button-position'));
 }

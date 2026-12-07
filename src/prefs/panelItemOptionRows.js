@@ -6,6 +6,7 @@ import Gio from 'gi://Gio';
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {START_BUTTON_LOCATION_KEY, clockStyleKey, dynamicTaskbarEnabled, startButtonAlignmentKey, startButtonInPanel} from '../shared/panelModeSettings.js';
+import {defaultPanelWindowsEnabled} from '../shared/panelApplicationVisibility.js';
 import {startButtonPlaced, startButtonPositionChoosable} from '../shared/startButtonLocation.js';
 import {bindPanelLabels} from './panelLabels.js';
 import {addCardSwitch, addCardSwitchExpander, addIcon, expanderRows} from './panelShapeRows.js';
@@ -147,6 +148,15 @@ export function startButtonPositionReason(settings) {
     return _('Needs the Full Width shape');
 }
 
+export function startButtonFollowReason(settings) {
+    const reason = startButtonPositionReason(settings);
+    if (reason || !startButtonInPanel(settings) || defaultPanelWindowsEnabled(settings))
+        return reason;
+    return settings.get_boolean('default-panel-show-running-windows')
+        ? _('Needs the top or bottom position')
+        : _('Needs Show Running Windows');
+}
+
 export function startButtonPlacedReason(settings) {
     return startButtonPlaced(settings) ? '' : _('Needs Location set to Panel');
 }
@@ -168,7 +178,7 @@ export function addStartButtonOptionRows(rows, settings, connectSettings) {
         followSwitch.visible = !windowsXp;
         startMenuSwitch.visible = !windowsXp;
         const placedReason = startButtonPlacedReason(settings);
-        setUnavailableReason(followSwitch, placedReason || startButtonPositionReason(settings));
+        setUnavailableReason(followSwitch, placedReason || startButtonFollowReason(settings));
         setUnavailableReason(startMenuSwitch, placedReason);
     };
     for (const key of [
@@ -177,6 +187,8 @@ export function addStartButtonOptionRows(rows, settings, connectSettings) {
         'dock-panel-mode',
         'taskbar-dynamic',
         'windows-xp-theme-enabled',
+        'default-panel-show-running-windows',
+        'panel-position',
         START_BUTTON_LOCATION_KEY,
     ])
         connectSettings(settings, `changed::${key}`, sync);

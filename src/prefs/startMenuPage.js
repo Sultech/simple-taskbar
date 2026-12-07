@@ -43,7 +43,7 @@ import {
 import {addSliderRow} from './sliderRow.js';
 import {addStartMenuKeybindingRows} from './startMenuKeybindingsGroup.js';
 import {addStartMenuAppearanceRows} from './startMenuAppearanceGroup.js';
-import {createStartButtonAlignmentRow, startButtonPositionReason} from './panelItemOptionRows.js';
+import {createStartButtonAlignmentRow, startButtonFollowReason, startButtonPositionReason} from './panelItemOptionRows.js';
 import {addPageBanner, setUnavailableReason} from './availabilityNotices.js';
 import {createStartMenuFolderRows} from './startMenuFoldersGroup.js';
 import {addStartMenuFeatureTiles, addStartMenuPreview} from './startMenuPreview.js';
@@ -55,6 +55,7 @@ const START_BUTTON_POSITION_KEYS = [
     'default-panel-start-button-position',
     'default-panel-window-app-alignment',
     'default-panel-show-running-windows',
+    'panel-position',
     'dock-mode',
     'dock-panel-mode',
     'default-gnome-panel',
@@ -176,8 +177,9 @@ function addStartButtonRows({window, settings, connectSettings, page, topCard, e
             : _('The Dock is off, so the Start button is hidden unless it is in the panel');
 
         const positionReason = shown ? startButtonPositionReason(settings) : '';
-        setUnavailableReason(followAppAlignmentSwitch, positionReason);
-        startPositionRow.visible = !followAppAlignmentSwitch.active;
+        const followReason = shown ? startButtonFollowReason(settings) : '';
+        setUnavailableReason(followAppAlignmentSwitch, followReason);
+        startPositionRow.visible = !followAppAlignmentSwitch.active || Boolean(followReason && !positionReason);
         setUnavailableReason(startPositionRow, positionReason);
         startButtonPaddingRow.visible = position === 'left' || position === 'right';
         setUnavailableReason(startButtonPaddingRow, positionReason);
