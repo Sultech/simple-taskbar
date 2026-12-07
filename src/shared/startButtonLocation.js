@@ -23,6 +23,10 @@ export function startButtonPlaced(settings) {
     return !isDefaultPanelWithoutDock(settings) || startButtonInPanel(settings);
 }
 
+export function startButtonInDock(settings) {
+    return settings.get_boolean('dock-mode') && !startButtonInPanel(settings);
+}
+
 export function startButtonPositionChoosable(settings) {
     if (dynamicTaskbarEnabled(settings))
         return false;

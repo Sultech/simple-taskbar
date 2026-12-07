@@ -2,7 +2,9 @@
 // Copyright (C) 2026 sultech
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
-import {bindBarLabels, bindPanelLabels, panelLabel, watchPanelLabels} from './panelLabels.js';
+import {START_BUTTON_LOCATION_KEY, usesPanelName} from '../shared/panelModeSettings.js';
+import {startButtonInDock} from '../shared/startButtonLocation.js';
+import {watchPanelLabels} from './panelLabels.js';
 import {addCardSwitch, addIcon} from './panelShapeRows.js';
 import {addToggleChoiceRow} from './preferencesWidgets.js';
 import {setUnavailableReason} from './availabilityNotices.js';
@@ -15,15 +17,6 @@ export function addStartMenuAppearanceRows({settings, connectSettings, card,
         tooltip: '',
         iconName: 'preferences-color-symbolic',
     });
-    bindBarLabels(settings, connectSettings, [
-        [followPanelThemeSwitch, 'title', [_('Match Taskbar Theme'), _('Match Panel Theme'), _('Match Dock Theme')]],
-    ]);
-    bindPanelLabels(settings, connectSettings, [
-        [followPanelThemeSwitch, 'tooltip_text', [
-            _('Use the taskbar or Dock’s effective light or dark appearance'),
-            _('Use the panel or Dock’s effective light or dark appearance'),
-        ]],
-    ]);
 
     const startMenuThemeRow = addToggleChoiceRow(card, settings, {
         key: 'start-menu-theme',
@@ -42,24 +35,35 @@ export function addStartMenuAppearanceRows({settings, connectSettings, card,
     followPanelThemeSwitch.connect('notify::active', updateStartMenuThemeRow);
     updateStartMenuThemeRow();
 
-    const followPanelTransparencyTooltip = [
-        _('Use the taskbar’s configured transparency level'),
-        _('Use the panel’s configured transparency level'),
-    ];
     const followPanelTransparencySwitch = addCardSwitch(card, settings, {
         key: 'start-menu-follow-panel-transparency',
         title: _('Match Taskbar Transparency'),
-        tooltip: panelLabel(settings, followPanelTransparencyTooltip),
+        tooltip: '',
         iconName: 'simple-taskbar-transparency-symbolic',
     });
-    bindPanelLabels(settings, connectSettings, [
-        [followPanelTransparencySwitch, 'title', [_('Match Taskbar Transparency'), _('Match Panel Transparency')]],
-    ]);
+    const barLabels = [
+        [followPanelThemeSwitch, 'title',
+            [_('Match Taskbar Theme'), _('Match Panel Theme'), _('Match Dock Theme')]],
+        [followPanelThemeSwitch, 'tooltip_text', [
+            _('Use the taskbar’s effective light or dark appearance'),
+            _('Use the panel’s effective light or dark appearance'),
+            _('Use the Dock’s effective light or dark appearance'),
+        ]],
+        [followPanelTransparencySwitch, 'title',
+            [_('Match Taskbar Transparency'), _('Match Panel Transparency'), _('Match Dock Transparency')]],
+        [followPanelTransparencySwitch, 'tooltip_text', [
+            _('Use the taskbar’s configured transparency level'),
+            _('Use the panel’s configured transparency level'),
+            _('Use the Dock’s configured transparency level'),
+        ]],
+    ];
     const updateStartMenuTransparencyRow = () => {
         const panelBlur = blurMyShellPanelBlurEnabled();
         const popupBlur = blurMyShellPopupBlurEnabled();
         followPanelTransparencySwitch.visible = !settings.get_boolean('windows-xp-theme-enabled');
-        followPanelTransparencySwitch.tooltip_text = panelLabel(settings, followPanelTransparencyTooltip);
+        const bar = startButtonInDock(settings) ? 2 : Number(usesPanelName(settings));
+        for (const [widget, property, labels] of barLabels)
+            widget[property] = labels[bar];
         let reason = '';
         if (panelBlur && popupBlur)
             reason = _('Disable Blur My Shell panel and popup blur to use this option');
@@ -69,6 +73,7 @@ export function addStartMenuAppearanceRows({settings, connectSettings, card,
             reason = _('Disable Blur My Shell popup blur to use this option');
         setUnavailableReason(followPanelTransparencySwitch, reason);
     };
+    connectSettings(settings, `changed::${START_BUTTON_LOCATION_KEY}`, updateStartMenuTransparencyRow);
     watchPanelLabels(settings, connectSettings, updateStartMenuTransparencyRow);
 
     return updateStartMenuTransparencyRow;

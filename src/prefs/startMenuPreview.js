@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Copyright (C) 2026 sultech
 
-import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
 import {gettext as _} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {COMMON_FOLDERS, commonFolderKey} from '../shared/commonFolders.js';
-import {startButtonPlaced} from '../shared/startButtonLocation.js';
+import {START_BUTTON_LOCATION_KEY} from '../shared/panelModeSettings.js';
+import {startButtonInDock, startButtonPlaced} from '../shared/startButtonLocation.js';
 import {BAR_PREVIEW_BACKDROP, usesLightAppearance} from './barAppearancePreview.js';
 import {fillRoundedRectangle, roundedRectangle, setColor} from './choiceCards.js';
 import {PREVIEW_SELECTED, addFeaturePreview, createAppIconPainter, createPreviewArea, drawPreviewFolder, drawPreviewText} from './featurePreview.js';
@@ -201,16 +201,15 @@ const PREVIEW_KEYS = [
     'dock-panel-theme-follow-system',
     'dock-panel-theme',
     'dock-mode',
-    'dock-panel-mode',
     'default-gnome-panel',
+    START_BUTTON_LOCATION_KEY,
     ...COMMON_FOLDERS.map(folder => commonFolderKey(folder, 'start-menu')),
 ];
 
-function previewColors(settings) {
+function previewColors(settings, desktopSettings) {
     let light;
     if (settings.get_boolean('start-menu-follow-panel-theme')) {
-        const dock = settings.get_boolean('dock-mode') && !settings.get_boolean('dock-panel-mode');
-        light = usesLightAppearance(settings, dock ? 'dock-' : '', Adw.StyleManager.get_default().dark);
+        light = usesLightAppearance(settings, startButtonInDock(settings) ? 'dock-' : '', desktopSettings);
     } else {
         light = settings.get_string('start-menu-theme') === 'light';
     }
@@ -218,12 +217,13 @@ function previewColors(settings) {
 }
 
 export function addStartMenuPreview(page, settings, connectSettings) {
+    const desktopSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
     const preview = addFeaturePreview(page, settings, connectSettings, {
         label: _('Preview of the Start Menu'),
         height: 260,
         keys: PREVIEW_KEYS,
         draw: (cr, _screen, width, height, _pointer, icons) => {
-            const colors = previewColors(settings);
+            const colors = previewColors(settings, desktopSettings);
             const eleven = settings.get_boolean('windows-start-menu-enabled') && startButtonPlaced(settings);
             const spotlight = settings.get_boolean('spotlight-enabled');
             const menuWidth = Math.min(280, width * (spotlight ? 0.52 : 0.7));
@@ -238,7 +238,7 @@ export function addStartMenuPreview(page, settings, connectSettings) {
                 drawSpotlight(cr, {x, y: 14, width: spotlightWidth, height: 132}, colors, settings, icons);
         },
     });
-    connectSettings(Adw.StyleManager.get_default(), 'notify::dark', () => preview.redraw());
+    connectSettings(desktopSettings, 'changed::color-scheme', () => preview.redraw());
     return preview;
 }
 
@@ -257,7 +257,7 @@ function drawTilePicture(cr, width, height, size, enabled, paint) {
     cr.paintWithAlpha(enabled ? 1 : 0.35);
 }
 
-function createFeatureTile(settings, connectSettings, {key, title, caption, label, size, paint}) {
+function createFeatureTile(settings, connectSettings, desktopSettings, {key, title, caption, label, size, paint}) {
     const featureSwitch = new Gtk.Switch({valign: Gtk.Align.CENTER, can_target: false, can_focus: false});
     settings.bind(key, featureSwitch, 'active', Gio.SettingsBindFlags.DEFAULT);
     const area = createPreviewArea(label, TILE_HEIGHT);
@@ -283,26 +283,27 @@ function createFeatureTile(settings, connectSettings, {key, title, caption, labe
     featureSwitch.connect('notify::active', () => area.queue_draw());
     for (const changedKey of PREVIEW_KEYS)
         connectSettings(settings, `changed::${changedKey}`, () => area.queue_draw());
-    connectSettings(Adw.StyleManager.get_default(), 'notify::dark', () => area.queue_draw());
+    connectSettings(desktopSettings, 'changed::color-scheme', () => area.queue_draw());
     return {tile, featureSwitch};
 }
 
 export function addStartMenuFeatureTiles(page, settings, connectSettings) {
-    const eleven = createFeatureTile(settings, connectSettings, {
+    const desktopSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
+    const eleven = createFeatureTile(settings, connectSettings, desktopSettings, {
         key: 'windows-start-menu-enabled',
         title: _('Eleven Start Menu'),
         caption: _('Replaces the app grid on the Start button'),
         label: _('Picture of the Eleven Start Menu'),
         size: MENU_SIZE,
-        paint: (cr, box, icons) => drawStartMenu(cr, box, previewColors(settings), settings, icons),
+        paint: (cr, box, icons) => drawStartMenu(cr, box, previewColors(settings, desktopSettings), settings, icons),
     });
-    const spotlight = createFeatureTile(settings, connectSettings, {
+    const spotlight = createFeatureTile(settings, connectSettings, desktopSettings, {
         key: 'spotlight-enabled',
         title: _('Spotlight Search'),
         caption: _('Search from anywhere with a shortcut'),
         label: _('Picture of Spotlight Search'),
         size: SPOTLIGHT_SIZE,
-        paint: (cr, box, icons) => drawSpotlight(cr, box, previewColors(settings), settings, icons),
+        paint: (cr, box, icons) => drawSpotlight(cr, box, previewColors(settings, desktopSettings), settings, icons),
     });
     const row = new Gtk.Box({spacing: 12, homogeneous: true});
     row.append(eleven.tile);
