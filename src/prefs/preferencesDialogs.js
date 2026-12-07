@@ -199,7 +199,7 @@ export function selectFolderMenuLocation(window) {
         let folder;
         try {
             folder = source.select_folder_finish(result);
-        } catch (_error) {
+        } catch {
             return;
         }
         window._settings.set_string('folder-menu-uri', folder.get_uri());

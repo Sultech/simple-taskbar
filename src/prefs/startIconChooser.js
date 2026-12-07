@@ -342,7 +342,7 @@ class StartIconChooserDialog extends Adw.Window {
             let file;
             try {
                 file = source.open_finish(result);
-            } catch (_error) {
+            } catch {
                 return;
             }
 
