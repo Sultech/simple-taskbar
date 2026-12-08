@@ -32,7 +32,8 @@ const EXCLUDED_KEYS = new Set([
 ]);
 
 function isCancelled(error) {
-    return error instanceof GLib.Error && error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED);
+    return error instanceof GLib.Error && (error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED) ||
+        error.matches(Gtk.DialogError, Gtk.DialogError.DISMISSED));
 }
 
 function showToast(window, title) {
@@ -206,7 +207,7 @@ export function addProfileTransferGroup(
         const dialog = new Gtk.FileDialog({
             title: _('Export Profiles'),
         });
-        dialog.save(window, null, async (source, result) => {
+        dialog.save(window, cancellable, async (source, result) => {
             let file;
             try {
                 file = source.save_finish(result);
@@ -233,7 +234,7 @@ export function addProfileTransferGroup(
         const dialog = new Gtk.FileDialog({
             title: _('Import Profiles'),
         });
-        dialog.open(window, null, async (source, result) => {
+        dialog.open(window, cancellable, async (source, result) => {
             let file;
             try {
                 file = source.open_finish(result);
