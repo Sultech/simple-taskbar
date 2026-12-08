@@ -33,6 +33,8 @@ import {
     drawWindows10Mode,
     drawWindowsXpMode,
 } from './choiceCards.js';
+import {createAppIconPainter} from './featurePreview.js';
+import {createStartImagePainter} from './previewIcons.js';
 
 const DOCK_MODES = [PANEL_MODE_DOCK, PANEL_MODE_MACOS_DOCK];
 const DOCK_DEFAULT_ICON_SIZE = 48;
@@ -140,11 +142,16 @@ export function addModesPage({
         applyMode(modeSettings, mode);
         modeSettings.apply();
     };
+    const createPainters = area => ({
+        icons: createAppIconPainter(area, connectSettings).paint,
+        images: createStartImagePainter(area),
+    });
     const layoutCards = addChoiceCards(modesPage.addGroup({title: _('Layouts')}), {
         choices: layouts,
         columns: 3,
         onSelected,
         connectSettings,
+        createPainters,
     });
     const styleCards = addChoiceCards(modesPage.addGroup({title: _('Styles')}), {
         choices: styles,
@@ -152,6 +159,7 @@ export function addModesPage({
         onSelected,
         connectSettings,
         buttonGroup: layoutCards.firstButton,
+        createPainters,
     });
 
     const overviewCard = addCardGroup(modesPage, {title: _('Overview')});

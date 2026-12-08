@@ -2,6 +2,7 @@
 // Copyright (C) 2026 sultech
 
 import Gdk from 'gi://Gdk';
+import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
 import Cairo from 'cairo';
@@ -9,7 +10,7 @@ import Cairo from 'cairo';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {iconDominantColor} from '../shared/iconColor.js';
-import {startButtonGIcon} from '../shared/startIcons.js';
+import {bundledStartIconFile, startButtonGIcon} from '../shared/startIcons.js';
 
 export const PREVIEW_APP_ICONS = {
     editor: ['org.gnome.TextEditor', ['accessories-text-editor']],
@@ -77,6 +78,13 @@ export function createPreviewIconLookup(area, connectSettings, onThemeChanged = 
     };
 }
 
+function symbolicIconNode(theme, gicon, size, scale, direction, [red, green, blue]) {
+    const icon = theme.lookup_by_gicon(gicon, size, scale, direction, 0);
+    const snapshot = new Gtk.Snapshot();
+    icon.snapshot_symbolic(snapshot, size, size, [new Gdk.RGBA({red, green, blue, alpha: 1})]);
+    return snapshot.to_node();
+}
+
 export function createStartIconLookup(area, connectSettings, settings) {
     const theme = Gtk.IconTheme.get_for_display(area.get_display());
     const extensionDir = ExtensionPreferences.lookupByURL(import.meta.url).dir;
@@ -89,18 +97,45 @@ export function createStartIconLookup(area, connectSettings, settings) {
     for (const key of ['start-button-custom-icon', 'windows-start-menu-enabled'])
         connectSettings(settings, `changed::${key}`, reset);
 
-    return (displayedSize, [red, green, blue]) => {
+    return (displayedSize, rgb) => {
         const size = Math.round(displayedSize);
         const scale = area.scale_factor;
-        const color = `${red},${green},${blue}`;
+        const color = rgb.join(',');
         if (image && image.size === size && image.scale === scale && image.color === color)
             return image;
 
-        const icon = theme.lookup_by_gicon(startButtonGIcon(settings, extensionDir), size, scale, area.get_direction(), 0);
-        const snapshot = new Gtk.Snapshot();
-        icon.snapshot_symbolic(snapshot, size, size, [new Gdk.RGBA({red, green, blue, alpha: 1})]);
-        image = {node: snapshot.to_node(), size, scale, color};
+        const node = symbolicIconNode(theme, startButtonGIcon(settings, extensionDir), size, scale, area.get_direction(), rgb);
+        image = {node, size, scale, color};
         return image;
+    };
+}
+
+export function createStartImagePainter(area) {
+    const theme = Gtk.IconTheme.get_for_display(area.get_display());
+    const extensionDir = ExtensionPreferences.lookupByURL(import.meta.url).dir;
+    const symbolicImages = new Map();
+    let xpButton = null;
+    return {
+        symbolic: (cr, location, {x, y, size}) => {
+            const pixels = Math.round(Math.abs(cr.userToDeviceDistance(size, 0)[0]));
+            let image = symbolicImages.get(location);
+            if (image?.size !== pixels) {
+                const gicon = new Gio.FileIcon({file: bundledStartIconFile(extensionDir, location)});
+                image = {node: symbolicIconNode(theme, gicon, pixels, 1, area.get_direction(), [1, 1, 1]), size: pixels};
+                symbolicImages.set(location, image);
+            }
+            paintPreviewIcon(cr, image, {x, y, size});
+        },
+        xpButton: (cr, {x, y, width, height}) => {
+            xpButton ??= Cairo.ImageSurface.createFromPNG(
+                extensionDir.get_child('icons').get_child('start').get_child('xp').get_child('start-button-normal.png').get_path());
+            cr.save();
+            cr.translate(x, y);
+            cr.scale(width / xpButton.getWidth(), height / xpButton.getHeight());
+            cr.setSourceSurface(xpButton, 0, 0);
+            cr.paint();
+            cr.restore();
+        },
     };
 }
 
