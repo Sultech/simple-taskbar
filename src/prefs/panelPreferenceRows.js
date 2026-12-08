@@ -162,6 +162,7 @@ export function addBackgroundRows(group, settings, connectSettings, {keyPrefix, 
     const enabledKey = `${keyPrefix}custom-panel-color-enabled`;
     const gradientKey = `${keyPrefix}custom-panel-gradient-enabled`;
     const followKey = `${keyPrefix}panel-theme-follow-system`;
+    const themeKey = `${keyPrefix}panel-theme`;
     const colorKey = `${keyPrefix}custom-panel-color`;
     const gradientColorKey = `${keyPrefix}custom-panel-gradient-color`;
     const background = () => {
@@ -179,8 +180,10 @@ export function addBackgroundRows(group, settings, connectSettings, {keyPrefix, 
         ],
         getValue: background,
         setValue: value => {
-            if (value !== 'default' && settings.get_boolean(followKey))
+            if (value !== 'default' && settings.get_boolean(followKey)) {
+                settings.set_string(themeKey, 'dark');
                 settings.set_boolean(followKey, false);
+            }
             settings.set_boolean(gradientKey, value === 'gradient');
             settings.set_boolean(enabledKey, value !== 'default');
         },
@@ -213,7 +216,7 @@ export function addBackgroundRows(group, settings, connectSettings, {keyPrefix, 
     directionRow.tooltip_text = _('Choose how the gradient flows');
     addIcon(directionRow, 'object-flip-horizontal-symbolic');
     const textColorRow = addToggleChoiceRow(group, settings, {
-        key: `${keyPrefix}panel-theme`,
+        key: themeKey,
         title: _('Text Color'),
         choices: [
             {value: 'dark', label: _('White')},
@@ -226,9 +229,7 @@ export function addBackgroundRows(group, settings, connectSettings, {keyPrefix, 
     let state = {available: true, blocked: false, blockedText: ''};
     const sync = () => {
         const {available, blocked, blockedText} = state;
-        if (blocked && settings.get_boolean(enabledKey))
-            settings.set_boolean(enabledKey, false);
-        const current = background();
+        const current = blocked ? 'default' : background();
         const usable = available && !blocked;
         setUnavailableReason(backgroundRow, blocked ? blockedText : '');
         backgroundRow.sensitive &&= available;

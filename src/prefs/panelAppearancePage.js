@@ -35,6 +35,7 @@ export function addPanelAppearancePage({
     connectSettings,
     createSettings,
     blurMyShellPanelBlurEnabled,
+    blurMyShellPanelColorBlocked,
     previewTheme,
     iconSpacingRow,
     appAlignmentRow,
@@ -162,7 +163,7 @@ export function addPanelAppearancePage({
         ],
     });
     const updateCustomPanelColorControls = () =>
-        customColor.sync(true, blurMyShellPanelBlurEnabled(), blockedText);
+        customColor.sync(true, blurMyShellPanelColorBlocked(), blockedText);
 
     const transparencyCard = addCardGroup(appearancePage, {title: _('Transparency')});
     const transparency = addTransparencyRows(transparencyCard, settings, connectSettings, {

@@ -97,12 +97,11 @@ function blurMyShellPanelSettings() {
     return getBlurMyShellChildSettings(getBlurMyShellSettings(), 'panel');
 }
 
-export function blurMyShellOverridesPanelBackground() {
-    return blurMyShellBoolean(blurMyShellPanelSettings(), 'override-background');
+export function blurMyShellOverridesPanelBackground(panelSettings = blurMyShellPanelSettings()) {
+    return blurMyShellBoolean(panelSettings, 'override-background');
 }
 
-export function blurMyShellBackgroundOnProximity() {
-    const panelSettings = blurMyShellPanelSettings();
+export function blurMyShellBackgroundOnProximity(panelSettings = blurMyShellPanelSettings()) {
     return blurMyShellHasKey(panelSettings, 'override-background-dynamically-mode') &&
         panelSettings.get_boolean('override-background-dynamically') &&
         panelSettings.get_int('override-background-dynamically-mode') === 1;

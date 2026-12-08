@@ -7,7 +7,9 @@ import {extensionEnabled} from '../shared/settingsUtils.js';
 
 import {
     BLUR_MY_SHELL_UUID,
+    blurMyShellBackgroundOnProximity,
     blurMyShellHasKey,
+    blurMyShellOverridesPanelBackground,
     getBlurMyShellChildSettings,
     getBlurMyShellSettings,
 } from '../shared/blurMyShellUtils.js';
@@ -47,6 +49,9 @@ export function createBlurMyShellState(settings, connectSettings) {
     };
     const blurMyShellPanelBlurEnabled = () =>
         blurMyShellBlurEnabled(blurMyShellPanelSettings);
+    const blurMyShellPanelColorBlocked = () =>
+        blurMyShellPanelBlurEnabled() && blurMyShellOverridesPanelBackground(blurMyShellPanelSettings) &&
+        !blurMyShellBackgroundOnProximity(blurMyShellPanelSettings);
     const blurMyShellPopupBlurEnabled = () =>
         blurMyShellBlurEnabled(blurMyShellPopupSettings);
     const blurMyShellDockBlurEnabled = () =>
@@ -83,6 +88,10 @@ export function createBlurMyShellState(settings, connectSettings) {
             );
         }
     }
+    for (const key of ['override-background', 'override-background-dynamically', 'override-background-dynamically-mode']) {
+        if (blurMyShellHasKey(blurMyShellPanelSettings, key))
+            connectSettings(blurMyShellPanelSettings, `changed::${key}`, syncBlurMyShellTransparencyState);
+    }
     for (const key of [
         'enabled-extensions',
         'disabled-extensions',
@@ -96,6 +105,7 @@ export function createBlurMyShellState(settings, connectSettings) {
 
     return {
         blurMyShellPanelBlurEnabled,
+        blurMyShellPanelColorBlocked,
         blurMyShellPopupBlurEnabled,
         dockBlurAvailable,
         dockBlurActive,

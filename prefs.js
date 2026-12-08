@@ -123,6 +123,7 @@ export default class SimpleTaskbarPreferences extends ExtensionPreferences {
             connectSettings,
             createSettings,
             blurMyShellPanelBlurEnabled,
+            blurMyShellPanelColorBlocked: blurMyShell.blurMyShellPanelColorBlocked,
             previewTheme: previewThemes.panel,
             iconSpacingRow: icons.iconSpacingRow,
             appAlignmentRow: icons.appAlignmentRow,
