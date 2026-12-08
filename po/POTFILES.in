@@ -8,6 +8,7 @@ src/prefs/applicationActionRows.js
 src/prefs/applicationLabelRows.js
 src/prefs/applicationGroupingPreview.js
 src/prefs/applicationGroupingRows.js
+src/prefs/availabilityNotices.js
 src/prefs/hoverAnimationRows.js
 src/prefs/applicationIconPreview.js
 src/prefs/applicationIconsGroup.js
@@ -18,6 +19,7 @@ src/prefs/applicationInteractionGroup.js
 src/prefs/dockAppearanceGroup.js
 src/prefs/panelShapeRows.js
 src/prefs/dockBehaviorGroup.js
+src/prefs/barItems.js
 src/prefs/bottomHotEdgeGroup.js
 src/prefs/locationsGroup.js
 src/prefs/locationsPreview.js
@@ -63,6 +65,7 @@ src/taskbar/taskbarAppearanceController.js
 src/startMenu/startButtonController.js
 src/prefs/startIconChooser.js
 src/panel/panelInteractionController.js
+src/popupMenuUtils.js
 src/taskbar/taskbarController.js
 src/overflow/trayOverflowController.js
 src/taskbar/windowPreviewController.js
