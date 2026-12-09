@@ -33,6 +33,12 @@ export function addTaskbarBehaviorGroup({
             modeKey: 'panel-dodge-windows-mode',
             pointerRevealKey: 'panel-dodge-pointer-reveal-enabled',
             autohideKey: 'panel-autohide-enabled',
+            stopWindowsKey: 'panel-stop-windows-enabled',
+            stopWindowsTitle: [_('Stop Windows at Taskbar'), _('Stop Windows at Panel')],
+            stopWindowsTooltip: [
+                _('Dragged windows stop at the taskbar’s edge instead of sliding behind it'),
+                _('Dragged windows stop at the panel’s edge instead of sliding behind it'),
+            ],
             autoHideKeys: AUTO_HIDE_SETTINGS,
             positionKey: 'panel-position',
             visibilityDescription: [_('Choose when the taskbar hides and how it is revealed'), _('Choose when the panel hides and how it is revealed')],

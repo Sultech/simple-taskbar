@@ -114,6 +114,7 @@ const MODE_SETTING_KEYS = new Set([
     ...Object.values(DOCK_AUTO_HIDE_SETTINGS),
     'dock-dodge-windows-enabled',
     'dock-dodge-windows-mode',
+    'dock-stop-windows-enabled',
     'dock-dodge-pointer-reveal-enabled',
     'dock-edge-reveal-enabled',
     'dock-hide-dash-enabled',

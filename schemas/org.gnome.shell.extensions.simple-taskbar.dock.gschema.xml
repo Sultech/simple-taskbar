@@ -56,6 +56,10 @@
       <default>false</default>
       <summary>Hide the Dock until the pointer reaches its screen edge</summary>
     </key>
+    <key name="dock-stop-windows-enabled" type="b">
+      <default>false</default>
+      <summary>Stop dragged windows at the Dock instead of letting them slide behind it</summary>
+    </key>
     <key name="dock-autohide-reveal-mode" type="s">
       <choices>
         <choice value="instant"/>

@@ -56,6 +56,7 @@ const DOCK_SETTING_KEYS = new Map([
     ['workspace-scroll-delay', 'dock-workspace-scroll-delay'],
     ['panel-item-order', 'dock-item-order'],
     ['panel-dodge-windows-enabled', 'dock-dodge-windows-enabled'],
+    ['panel-stop-windows-enabled', 'dock-stop-windows-enabled'],
     ['panel-dodge-windows-mode', 'dock-dodge-windows-mode'],
     [
         'custom-panel-gradient-enabled',

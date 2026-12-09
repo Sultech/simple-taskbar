@@ -20,6 +20,9 @@ export function addDockBehaviorGroup({visibilityPage, behaviorPage, settings, co
             modeKey: 'dock-dodge-windows-mode',
             pointerRevealKey: 'dock-dodge-pointer-reveal-enabled',
             autohideKey: 'dock-autohide-enabled',
+            stopWindowsKey: 'dock-stop-windows-enabled',
+            stopWindowsTitle: _('Stop Windows at Dock'),
+            stopWindowsTooltip: _('Dragged windows stop at the Dock’s edge instead of sliding behind it'),
             autoHideKeys: DOCK_AUTO_HIDE_SETTINGS,
             positionKey: 'dock-position',
             visibilityDescription: _(

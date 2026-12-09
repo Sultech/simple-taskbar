@@ -27,6 +27,7 @@ import {PrimaryPanelController} from './src/panel/primaryPanelController.js';
 import {SecondaryPanelManager} from './src/secondaryPanel/secondaryPanelManager.js';
 import {DockPanelManager} from './src/dock/dockPanelManager.js';
 import {NotificationBannerController} from './src/integration/notificationBannerController.js';
+import {WindowEdgeController} from './src/integration/windowEdgeController.js';
 import {QuickSettingsIntegrations} from './src/integration/quickSettingsIntegrations.js';
 import {
     ShowDesktopButtonController,
@@ -80,6 +81,8 @@ export default class SimpleTaskbarExtension extends Extension {
         this._notificationBannerController =
             new NotificationBannerController(this._settings);
         this._notificationBannerController.enable();
+        this._windowEdgeController = new WindowEdgeController(this._settings);
+        this._windowEdgeController.enable();
         this._windowsXpThemeController = new WindowsXpThemeController(this._settings);
         this._panelModeController = new PanelModeController(this._settings, this._windowsXpThemeController, {
             onDefaultPanelChanged: () => this._queueRebuild(),
@@ -281,6 +284,8 @@ export default class SimpleTaskbarExtension extends Extension {
         this._extensionConflictController = null;
         this._notificationBannerController.destroy();
         this._notificationBannerController = null;
+        this._windowEdgeController.destroy();
+        this._windowEdgeController = null;
         this._secondaryPanelManager.destroy();
         this._secondaryPanelManager = null;
         this._dockPanelManager.destroy();

@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: simple-taskbar 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 02:49+0000\n"
+"POT-Creation-Date: 2026-12-09 00:57+0000\n"
 "PO-Revision-Date: 2026-08-08 06:04+0100\n"
 "Last-Translator: Automatically generated\n"
 "Language-Team: German\n"
@@ -1654,11 +1654,19 @@ msgstr "Abstand zwischen maximierten Fenstern und dem schwebenden Panel"
 msgid "Needs Visibility set to Always Shown"
 msgstr "Erfordert die Sichtbarkeit „Immer angezeigt“"
 
-#: src/prefs/dockBehaviorGroup.js:26
+#: src/prefs/dockBehaviorGroup.js:24
+msgid "Stop Windows at Dock"
+msgstr "Fenster am Dock stoppen"
+
+#: src/prefs/dockBehaviorGroup.js:25
+msgid "Dragged windows stop at the Dock’s edge instead of sliding behind it"
+msgstr "Verschobene Fenster halten an der Dock-Kante an, statt dahinter zu gleiten"
+
+#: src/prefs/dockBehaviorGroup.js:29
 msgid "Choose when the Dock hides and how it is revealed"
 msgstr "Festlegen, wann das Dock ausgeblendet wird und wie es angezeigt wird"
 
-#: src/prefs/dockBehaviorGroup.js:29
+#: src/prefs/dockBehaviorGroup.js:32
 msgid ""
 "Keep the Dock visible, hide it until the pointer reaches its edge, or hide "
 "it while a window overlaps it"
@@ -1666,50 +1674,50 @@ msgstr ""
 "Das Dock sichtbar lassen, es ausblenden, bis der Zeiger seinen Rand "
 "erreicht, oder es ausblenden, während ein Fenster es überlappt"
 
-#: src/prefs/dockBehaviorGroup.js:31
+#: src/prefs/dockBehaviorGroup.js:34
 msgid "Choose which windows make the Dock hide"
 msgstr "Wählen Sie, welche Fenster das Dock ausblenden lassen"
 
-#: src/prefs/dockBehaviorGroup.js:33
+#: src/prefs/dockBehaviorGroup.js:36
 msgid "Let the pointer reveal the hidden Dock at its screen edge"
 msgstr "Das ausgeblendete Dock mit dem Zeiger am Bildschirmrand einblenden"
 
-#: src/prefs/dockBehaviorGroup.js:37
+#: src/prefs/dockBehaviorGroup.js:40
 msgid "Choose how quickly the pointer brings the Dock back"
 msgstr "Legt fest, wie schnell der Zeiger das Dock zurückholt"
 
-#: src/prefs/dockBehaviorGroup.js:40
+#: src/prefs/dockBehaviorGroup.js:43
 msgid "Choose when the Dock appears at the screen edge"
 msgstr "Legt fest, wann das Dock am Bildschirmrand erscheint"
 
-#: src/prefs/dockBehaviorGroup.js:42
+#: src/prefs/dockBehaviorGroup.js:45
 msgid "Choose how soon the Dock hides again"
 msgstr "Legt fest, wie schnell das Dock wieder ausgeblendet wird"
 
-#: src/prefs/dockBehaviorGroup.js:44
+#: src/prefs/dockBehaviorGroup.js:47
 msgid "How long the Dock waits after the pointer leaves, in milliseconds"
 msgstr ""
 "Wie lange das Dock wartet, nachdem der Zeiger es verlässt, in Millisekunden"
 
-#: src/prefs/dockBehaviorGroup.js:49
+#: src/prefs/dockBehaviorGroup.js:52
 msgid "Limit Reveal to Dock Edge"
 msgstr "Einblenden auf die Dock-Kante beschränken"
 
-#: src/prefs/dockBehaviorGroup.js:50
+#: src/prefs/dockBehaviorGroup.js:53
 msgid "Only reveal a floating Dock when the pointer reaches its edge"
 msgstr ""
 "Ein schwebendes Dock nur anzeigen, wenn der Zeiger den Rand des Docks "
 "erreicht"
 
-#: src/prefs/dockBehaviorGroup.js:62 src/prefs/taskbarBehaviorGroup.js:133
+#: src/prefs/dockBehaviorGroup.js:65 src/prefs/taskbarBehaviorGroup.js:139
 msgid "Monitors"
 msgstr "Monitore"
 
-#: src/prefs/dockBehaviorGroup.js:65
+#: src/prefs/dockBehaviorGroup.js:68
 msgid "Show Dock on All Monitors"
 msgstr "Dock auf allen Monitoren anzeigen"
 
-#: src/prefs/dockBehaviorGroup.js:67
+#: src/prefs/dockBehaviorGroup.js:70
 msgid "Show the Dock on every connected monitor"
 msgstr "Das Dock auf jedem verbundenen Monitor anzeigen"
 
@@ -1741,7 +1749,7 @@ msgstr ""
 "Den Zeiger gegen den unteren Bildschirmrand drücken, um die Übersicht "
 "umzuschalten. Schaltet das Einblenden per Druck aus."
 
-#: src/prefs/bottomHotEdgeGroup.js:107 src/prefs/windowDodgeGroup.js:129
+#: src/prefs/bottomHotEdgeGroup.js:107 src/prefs/windowDodgeGroup.js:138
 msgid "Activation Pressure"
 msgstr "Aktivierungsdruck"
 
@@ -3007,7 +3015,7 @@ msgstr "Öffnet mit"
 msgid "Choose what the Start Menu shows when it opens"
 msgstr "Festlegen, was das Startmenü beim Öffnen zeigt"
 
-#: src/prefs/startMenuPage.js:222 src/prefs/startMenuPreview.js:39
+#: src/prefs/startMenuPage.js:222 src/prefs/startMenuPreview.js:38
 #: src/startMenu/startMenuController.js:860
 #: src/startMenu/startMenuController.js:968
 msgid "Pinned"
@@ -3264,18 +3272,18 @@ msgstr "Kein Startmenü verfügbar"
 msgid "Open General"
 msgstr "Allgemein öffnen"
 
-#: src/prefs/startMenuPreview.js:41 src/prefs/startMenuPreview.js:73
+#: src/prefs/startMenuPreview.js:40 src/prefs/startMenuPreview.js:72
 #: src/startMenu/startMenuController.js:865
 #: src/startMenu/startMenuController.js:1063
 msgid "All apps"
 msgstr "Alle Apps"
 
-#: src/prefs/startMenuPreview.js:62
+#: src/prefs/startMenuPreview.js:61
 #: src/startMenu/startMenuPinnedViewController.js:93
 msgid "Recommended"
 msgstr "Empfohlen"
 
-#: src/prefs/startMenuPreview.js:223
+#: src/prefs/startMenuPreview.js:222
 msgid "Preview of the Start Menu"
 msgstr "Vorschau des Startmenüs"
 
@@ -3299,16 +3307,32 @@ msgstr "Mit einem Tastenkürzel von überall suchen"
 msgid "Picture of Spotlight Search"
 msgstr "Bild der Spotlight-Suche"
 
-#: src/prefs/taskbarBehaviorGroup.js:38
+#: src/prefs/taskbarBehaviorGroup.js:37
+msgid "Stop Windows at Taskbar"
+msgstr "Fenster an der Taskleiste stoppen"
+
+#: src/prefs/taskbarBehaviorGroup.js:37
+msgid "Stop Windows at Panel"
+msgstr "Fenster am Panel stoppen"
+
+#: src/prefs/taskbarBehaviorGroup.js:39
+msgid "Dragged windows stop at the taskbar’s edge instead of sliding behind it"
+msgstr "Verschobene Fenster halten an der Taskleistenkante an, statt dahinter zu gleiten"
+
+#: src/prefs/taskbarBehaviorGroup.js:40
+msgid "Dragged windows stop at the panel’s edge instead of sliding behind it"
+msgstr "Verschobene Fenster halten an der Panelkante an, statt dahinter zu gleiten"
+
+#: src/prefs/taskbarBehaviorGroup.js:44
 msgid "Choose when the taskbar hides and how it is revealed"
 msgstr ""
 "Festlegen, wann die Taskleiste ausgeblendet wird und wie sie angezeigt wird"
 
-#: src/prefs/taskbarBehaviorGroup.js:38
+#: src/prefs/taskbarBehaviorGroup.js:44
 msgid "Choose when the panel hides and how it is revealed"
 msgstr "Festlegen, wann das Panel ausgeblendet und wie es eingeblendet wird"
 
-#: src/prefs/taskbarBehaviorGroup.js:40
+#: src/prefs/taskbarBehaviorGroup.js:46
 msgid ""
 "Keep the taskbar visible, hide it until the pointer reaches its edge, or "
 "hide it while a window overlaps it"
@@ -3316,7 +3340,7 @@ msgstr ""
 "Die Taskleiste sichtbar lassen, sie ausblenden, bis der Zeiger ihren Rand "
 "erreicht, oder sie ausblenden, während ein Fenster sie überlappt"
 
-#: src/prefs/taskbarBehaviorGroup.js:41
+#: src/prefs/taskbarBehaviorGroup.js:47
 msgid ""
 "Keep the panel visible, hide it until the pointer reaches its edge, or hide "
 "it while a window overlaps it"
@@ -3324,135 +3348,135 @@ msgstr ""
 "Das Panel sichtbar lassen, es ausblenden, bis der Zeiger seinen Rand "
 "erreicht, oder es ausblenden, während ein Fenster es überlappt"
 
-#: src/prefs/taskbarBehaviorGroup.js:43
+#: src/prefs/taskbarBehaviorGroup.js:49
 msgid "Choose which windows make the taskbar hide"
 msgstr "Wählen Sie, welche Fenster die Taskleiste ausblenden lassen"
 
-#: src/prefs/taskbarBehaviorGroup.js:43
+#: src/prefs/taskbarBehaviorGroup.js:49
 msgid "Choose which windows make the panel hide"
 msgstr "Festlegen, welche Fenster das Panel ausblenden"
 
-#: src/prefs/taskbarBehaviorGroup.js:44
+#: src/prefs/taskbarBehaviorGroup.js:50
 msgid "Let the pointer reveal the hidden taskbar at its screen edge"
 msgstr ""
 "Die ausgeblendete Taskleiste mit dem Zeiger am Bildschirmrand einblenden"
 
-#: src/prefs/taskbarBehaviorGroup.js:44
+#: src/prefs/taskbarBehaviorGroup.js:50
 msgid "Let the pointer reveal the hidden panel at its screen edge"
 msgstr ""
 "Den Zeiger das ausgeblendete Panel an seinem Bildschirmrand einblenden lassen"
 
-#: src/prefs/taskbarBehaviorGroup.js:46
+#: src/prefs/taskbarBehaviorGroup.js:52
 msgid "Choose how quickly the pointer brings the taskbar back"
 msgstr "Legt fest, wie schnell der Zeiger die Taskleiste zurückholt"
 
-#: src/prefs/taskbarBehaviorGroup.js:46
+#: src/prefs/taskbarBehaviorGroup.js:52
 msgid "Choose how quickly the pointer brings the panel back"
 msgstr "Festlegen, wie schnell der Zeiger das Panel zurückholt"
 
-#: src/prefs/taskbarBehaviorGroup.js:47
+#: src/prefs/taskbarBehaviorGroup.js:53
 msgid "Choose when the taskbar appears at the screen edge"
 msgstr "Legt fest, wann die Taskleiste am Bildschirmrand erscheint"
 
-#: src/prefs/taskbarBehaviorGroup.js:47
+#: src/prefs/taskbarBehaviorGroup.js:53
 msgid "Choose when the panel appears at the screen edge"
 msgstr "Festlegen, wann das Panel am Bildschirmrand erscheint"
 
-#: src/prefs/taskbarBehaviorGroup.js:48
+#: src/prefs/taskbarBehaviorGroup.js:54
 msgid "Choose how soon the taskbar hides again"
 msgstr "Legt fest, wie schnell die Taskleiste wieder ausgeblendet wird"
 
-#: src/prefs/taskbarBehaviorGroup.js:48
+#: src/prefs/taskbarBehaviorGroup.js:54
 msgid "Choose how soon the panel hides again"
 msgstr "Festlegen, wie bald das Panel wieder ausgeblendet wird"
 
-#: src/prefs/taskbarBehaviorGroup.js:49
+#: src/prefs/taskbarBehaviorGroup.js:55
 msgid "How long the taskbar waits after the pointer leaves, in milliseconds"
 msgstr ""
 "Wie lange die Taskleiste wartet, nachdem der Zeiger sie verlässt, in "
 "Millisekunden"
 
-#: src/prefs/taskbarBehaviorGroup.js:49
+#: src/prefs/taskbarBehaviorGroup.js:55
 msgid "How long the panel waits after the pointer leaves, in milliseconds"
 msgstr ""
 "Wie lange das Panel wartet, nachdem der Zeiger es verlassen hat, in "
 "Millisekunden"
 
-#: src/prefs/taskbarBehaviorGroup.js:53
+#: src/prefs/taskbarBehaviorGroup.js:59
 msgid "Limit Reveal to Taskbar Edge"
 msgstr "Einblenden auf die Taskleistenkante beschränken"
 
-#: src/prefs/taskbarBehaviorGroup.js:53
+#: src/prefs/taskbarBehaviorGroup.js:59
 msgid "Limit Reveal to Panel Edge"
 msgstr "Einblenden auf Panelkante beschränken"
 
-#: src/prefs/taskbarBehaviorGroup.js:55
+#: src/prefs/taskbarBehaviorGroup.js:61
 msgid ""
 "Only reveal a dynamic or floating taskbar when the pointer reaches its edge"
 msgstr ""
 "Eine dynamische oder schwebende Taskleiste nur einblenden, wenn der Zeiger "
 "ihre Kante erreicht"
 
-#: src/prefs/taskbarBehaviorGroup.js:56
+#: src/prefs/taskbarBehaviorGroup.js:62
 msgid ""
 "Only reveal a dynamic or floating panel when the pointer reaches its edge"
 msgstr ""
 "Ein dynamisches oder schwebendes Panel nur einblenden, wenn der Zeiger "
 "seinen Rand erreicht"
 
-#: src/prefs/taskbarBehaviorGroup.js:67
+#: src/prefs/taskbarBehaviorGroup.js:73
 msgid "Menus and Notifications"
 msgstr "Menüs und Benachrichtigungen"
 
-#: src/prefs/taskbarBehaviorGroup.js:70
+#: src/prefs/taskbarBehaviorGroup.js:76
 msgid "Menus Require Click"
 msgstr "Menüs erfordern einen Klick"
 
-#: src/prefs/taskbarBehaviorGroup.js:72
+#: src/prefs/taskbarBehaviorGroup.js:78
 msgid "Switch between clock, system, and tray menus only when clicked"
 msgstr "Wechselt nur bei Klick zwischen Uhr-, System- und Tray-Menüs"
 
-#: src/prefs/taskbarBehaviorGroup.js:77 src/prefs/taskbarBehaviorGroup.js:141
+#: src/prefs/taskbarBehaviorGroup.js:83 src/prefs/taskbarBehaviorGroup.js:147
 msgid "Align Notifications with the Taskbar"
 msgstr "Benachrichtigungen an der Taskleiste ausrichten"
 
-#: src/prefs/taskbarBehaviorGroup.js:79 src/prefs/taskbarBehaviorGroup.js:143
+#: src/prefs/taskbarBehaviorGroup.js:85 src/prefs/taskbarBehaviorGroup.js:149
 msgid "Follow the taskbar edge and the clock position"
 msgstr "Der Taskleistenkante und der Uhrposition folgen"
 
-#: src/prefs/taskbarBehaviorGroup.js:106
+#: src/prefs/taskbarBehaviorGroup.js:112
 msgid "Automatic Fallback"
 msgstr "Automatischer Rückgriff"
 
-#: src/prefs/taskbarBehaviorGroup.js:114
+#: src/prefs/taskbarBehaviorGroup.js:120
 msgid "Task Manager Application"
 msgstr "Task-Manager-Anwendung"
 
-#: src/prefs/taskbarBehaviorGroup.js:130 src/prefs/taskbarBehaviorGroup.js:147
+#: src/prefs/taskbarBehaviorGroup.js:136 src/prefs/taskbarBehaviorGroup.js:153
 msgid "Application opened from the taskbar context menu"
 msgstr "Anwendung, die über das Kontextmenü der Taskleiste geöffnet wird"
 
-#: src/prefs/taskbarBehaviorGroup.js:136 src/prefs/taskbarBehaviorGroup.js:150
+#: src/prefs/taskbarBehaviorGroup.js:142 src/prefs/taskbarBehaviorGroup.js:156
 msgid "Show Taskbar on All Monitors"
 msgstr "Taskleiste auf allen Monitoren anzeigen"
 
-#: src/prefs/taskbarBehaviorGroup.js:138
+#: src/prefs/taskbarBehaviorGroup.js:144
 msgid "Show Activities, applications, clock, and system menu on every monitor"
 msgstr "Zeigt Aktivitäten, Anwendungen, Uhr und Systemmenü auf jedem Monitor"
 
-#: src/prefs/taskbarBehaviorGroup.js:141
+#: src/prefs/taskbarBehaviorGroup.js:147
 msgid "Align Notifications with the Panel"
 msgstr "Benachrichtigungen am Panel ausrichten"
 
-#: src/prefs/taskbarBehaviorGroup.js:144
+#: src/prefs/taskbarBehaviorGroup.js:150
 msgid "Follow the panel edge and the clock position"
 msgstr "Der Panelkante und der Uhrposition folgen"
 
-#: src/prefs/taskbarBehaviorGroup.js:148
+#: src/prefs/taskbarBehaviorGroup.js:154
 msgid "Application opened from the panel context menu"
 msgstr "Anwendung, die über das Panel-Kontextmenü geöffnet wird"
 
-#: src/prefs/taskbarBehaviorGroup.js:150
+#: src/prefs/taskbarBehaviorGroup.js:156
 msgid "Show Panel on All Monitors"
 msgstr "Panel auf allen Monitoren anzeigen"
 
@@ -3472,63 +3496,63 @@ msgstr "Nur fokussiertes Fenster"
 msgid "Only maximized windows"
 msgstr "Nur maximierte Fenster"
 
-#: src/prefs/windowDodgeGroup.js:70
+#: src/prefs/windowDodgeGroup.js:73
 msgid "Hiding"
 msgstr "Ausblenden"
 
-#: src/prefs/windowDodgeGroup.js:73
+#: src/prefs/windowDodgeGroup.js:76
 msgid "Visibility"
 msgstr "Sichtbarkeit"
 
-#: src/prefs/windowDodgeGroup.js:75
+#: src/prefs/windowDodgeGroup.js:78
 msgid "Always Shown"
 msgstr "Immer angezeigt"
 
-#: src/prefs/windowDodgeGroup.js:76
+#: src/prefs/windowDodgeGroup.js:79
 msgid "Auto-hide"
 msgstr "Automatisch ausblenden"
 
-#: src/prefs/windowDodgeGroup.js:77
+#: src/prefs/windowDodgeGroup.js:80
 msgid "Dodge Windows"
 msgstr "Fenstern ausweichen"
 
-#: src/prefs/windowDodgeGroup.js:93
+#: src/prefs/windowDodgeGroup.js:96
 msgid "Windows to Dodge"
 msgstr "Fenstern ausweichen bei"
 
-#: src/prefs/windowDodgeGroup.js:98
+#: src/prefs/windowDodgeGroup.js:107
 msgid "Reveal and Hide"
 msgstr "Einblenden und Ausblenden"
 
-#: src/prefs/windowDodgeGroup.js:101
+#: src/prefs/windowDodgeGroup.js:110
 msgid "Reveal on Pointer"
 msgstr "Bei Zeiger anzeigen"
 
-#: src/prefs/windowDodgeGroup.js:107
+#: src/prefs/windowDodgeGroup.js:116
 msgid "Reveal"
 msgstr "Einblenden"
 
-#: src/prefs/windowDodgeGroup.js:109
+#: src/prefs/windowDodgeGroup.js:118
 msgid "Instant"
 msgstr "Sofort"
 
-#: src/prefs/windowDodgeGroup.js:110
+#: src/prefs/windowDodgeGroup.js:119
 msgid "After a Delay"
 msgstr "Nach einer Verzögerung"
 
-#: src/prefs/windowDodgeGroup.js:111
+#: src/prefs/windowDodgeGroup.js:120
 msgid "Push Edge"
 msgstr "Rand drücken"
 
-#: src/prefs/windowDodgeGroup.js:118
+#: src/prefs/windowDodgeGroup.js:127
 msgid "Reveal Delay"
 msgstr "Verzögerung beim Einblenden"
 
-#: src/prefs/windowDodgeGroup.js:124
+#: src/prefs/windowDodgeGroup.js:133
 msgid "How long the pointer rests on the edge, in milliseconds"
 msgstr "Wie lange der Zeiger am Rand verweilt, in Millisekunden"
 
-#: src/prefs/windowDodgeGroup.js:134
+#: src/prefs/windowDodgeGroup.js:143
 msgid ""
 "How far to push past the edge before revealing. Turns off the bottom hot "
 "edge when placed at the bottom."
@@ -3536,43 +3560,43 @@ msgstr ""
 "Wie weit über den Rand gedrückt werden muss. Schaltet den unteren Hot-Edge-"
 "Bereich ab, wenn unten platziert."
 
-#: src/prefs/windowDodgeGroup.js:138
+#: src/prefs/windowDodgeGroup.js:147
 msgid "Reveal Over Fullscreen Apps"
 msgstr "Über Vollbildanwendungen einblenden"
 
-#: src/prefs/windowDodgeGroup.js:150
+#: src/prefs/windowDodgeGroup.js:159
 msgid "Reveal in Overview"
 msgstr "In der Übersicht einblenden"
 
-#: src/prefs/windowDodgeGroup.js:157
+#: src/prefs/windowDodgeGroup.js:166
 msgid "Hide Delay"
 msgstr "Verzögerung beim Ausblenden"
 
-#: src/prefs/windowDodgeGroup.js:176
+#: src/prefs/windowDodgeGroup.js:187
 msgid "Show the auto-hidden taskbar or Dock while the Overview is open"
 msgstr ""
 "Die automatisch ausgeblendete Taskleiste oder das Dock anzeigen, solange die "
 "Übersicht geöffnet ist"
 
-#: src/prefs/windowDodgeGroup.js:177
+#: src/prefs/windowDodgeGroup.js:188
 msgid "Show the auto-hidden panel or Dock while the Overview is open"
 msgstr ""
 "Das automatisch ausgeblendete Panel oder Dock anzeigen, während die "
 "Übersicht geöffnet ist"
 
-#: src/prefs/windowDodgeGroup.js:180
+#: src/prefs/windowDodgeGroup.js:191
 msgid ""
 "Allow the pointer to reveal the taskbar or Dock over fullscreen applications"
 msgstr ""
 "Den Zeiger die Taskleiste oder das Dock auch über Vollbildanwendungen "
 "einblenden lassen"
 
-#: src/prefs/windowDodgeGroup.js:181
+#: src/prefs/windowDodgeGroup.js:192
 msgid ""
 "Allow the pointer to reveal the panel or Dock over fullscreen applications"
 msgstr "Zeiger darf das Panel oder Dock über Vollbildanwendungen einblenden"
 
-#: src/prefs/windowDodgeGroup.js:206
+#: src/prefs/windowDodgeGroup.js:218
 msgid "Needs the Fit to Contents shape or Floating"
 msgstr "Erfordert die Form „An Inhalt anpassen“ oder „Schwebend“"
 

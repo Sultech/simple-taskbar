@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: simple-taskbar 1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-08 02:49+0000\n"
+"POT-Creation-Date: 2026-12-09 00:57+0000\n"
 "PO-Revision-Date: 2026-08-08 22:01+0800\n"
 "Last-Translator: adogecheems <adogecheems@outlook.com>\n"
 "Language-Team: Chinese (simplified) <master@mmoe.work>\n"
@@ -1579,57 +1579,65 @@ msgstr "最大化窗口与悬浮面板之间的距离"
 msgid "Needs Visibility set to Always Shown"
 msgstr "需要将可见性设为“始终显示”"
 
-#: src/prefs/dockBehaviorGroup.js:26
+#: src/prefs/dockBehaviorGroup.js:24
+msgid "Stop Windows at Dock"
+msgstr "在 Dock 处阻挡窗口"
+
+#: src/prefs/dockBehaviorGroup.js:25
+msgid "Dragged windows stop at the Dock’s edge instead of sliding behind it"
+msgstr "拖动的窗口停在 Dock 边缘，而不是滑到其后面"
+
+#: src/prefs/dockBehaviorGroup.js:29
 msgid "Choose when the Dock hides and how it is revealed"
 msgstr "选择 Dock 何时隐藏以及如何显示"
 
-#: src/prefs/dockBehaviorGroup.js:29
+#: src/prefs/dockBehaviorGroup.js:32
 msgid ""
 "Keep the Dock visible, hide it until the pointer reaches its edge, or hide "
 "it while a window overlaps it"
 msgstr "保持 Dock 可见、在指针到达其边缘前隐藏，或在窗口与其重叠时隐藏"
 
-#: src/prefs/dockBehaviorGroup.js:31
+#: src/prefs/dockBehaviorGroup.js:34
 msgid "Choose which windows make the Dock hide"
 msgstr "选择哪些窗口会使 Dock 隐藏"
 
-#: src/prefs/dockBehaviorGroup.js:33
+#: src/prefs/dockBehaviorGroup.js:36
 msgid "Let the pointer reveal the hidden Dock at its screen edge"
 msgstr "当指针到达屏幕边缘时显示隐藏的 Dock"
 
-#: src/prefs/dockBehaviorGroup.js:37
+#: src/prefs/dockBehaviorGroup.js:40
 msgid "Choose how quickly the pointer brings the Dock back"
 msgstr "选择指针让Dock重新出现的速度"
 
-#: src/prefs/dockBehaviorGroup.js:40
+#: src/prefs/dockBehaviorGroup.js:43
 msgid "Choose when the Dock appears at the screen edge"
 msgstr "选择Dock何时在屏幕边缘出现"
 
-#: src/prefs/dockBehaviorGroup.js:42
+#: src/prefs/dockBehaviorGroup.js:45
 msgid "Choose how soon the Dock hides again"
 msgstr "选择Dock多快重新隐藏"
 
-#: src/prefs/dockBehaviorGroup.js:44
+#: src/prefs/dockBehaviorGroup.js:47
 msgid "How long the Dock waits after the pointer leaves, in milliseconds"
 msgstr "指针离开后Dock等待的时长（毫秒）"
 
-#: src/prefs/dockBehaviorGroup.js:49
+#: src/prefs/dockBehaviorGroup.js:52
 msgid "Limit Reveal to Dock Edge"
 msgstr "限制在 Dock 边缘触发"
 
-#: src/prefs/dockBehaviorGroup.js:50
+#: src/prefs/dockBehaviorGroup.js:53
 msgid "Only reveal a floating Dock when the pointer reaches its edge"
 msgstr "仅当指针到达浮动 Dock 边缘时展示"
 
-#: src/prefs/dockBehaviorGroup.js:62 src/prefs/taskbarBehaviorGroup.js:133
+#: src/prefs/dockBehaviorGroup.js:65 src/prefs/taskbarBehaviorGroup.js:139
 msgid "Monitors"
 msgstr "显示器"
 
-#: src/prefs/dockBehaviorGroup.js:65
+#: src/prefs/dockBehaviorGroup.js:68
 msgid "Show Dock on All Monitors"
 msgstr "在所有显示器上展示 Dock"
 
-#: src/prefs/dockBehaviorGroup.js:67
+#: src/prefs/dockBehaviorGroup.js:70
 msgid "Show the Dock on every connected monitor"
 msgstr "在每个已连接的显示器上显示 Dock"
 
@@ -1659,7 +1667,7 @@ msgid ""
 "Turns off pressure reveal."
 msgstr "将指针推向屏幕底部边缘以切换概览。会关闭压力显示。"
 
-#: src/prefs/bottomHotEdgeGroup.js:107 src/prefs/windowDodgeGroup.js:129
+#: src/prefs/bottomHotEdgeGroup.js:107 src/prefs/windowDodgeGroup.js:138
 msgid "Activation Pressure"
 msgstr "激活压力"
 
@@ -2836,7 +2844,7 @@ msgstr "打开时显示"
 msgid "Choose what the Start Menu shows when it opens"
 msgstr "选择开始菜单打开时显示的内容"
 
-#: src/prefs/startMenuPage.js:222 src/prefs/startMenuPreview.js:39
+#: src/prefs/startMenuPage.js:222 src/prefs/startMenuPreview.js:38
 #: src/startMenu/startMenuController.js:860
 #: src/startMenu/startMenuController.js:968
 msgid "Pinned"
@@ -3082,18 +3090,18 @@ msgstr "没有可用的开始菜单"
 msgid "Open General"
 msgstr "打开“常规”"
 
-#: src/prefs/startMenuPreview.js:41 src/prefs/startMenuPreview.js:73
+#: src/prefs/startMenuPreview.js:40 src/prefs/startMenuPreview.js:72
 #: src/startMenu/startMenuController.js:865
 #: src/startMenu/startMenuController.js:1063
 msgid "All apps"
 msgstr "所有应用"
 
-#: src/prefs/startMenuPreview.js:62
+#: src/prefs/startMenuPreview.js:61
 #: src/startMenu/startMenuPinnedViewController.js:93
 msgid "Recommended"
 msgstr "推荐的应用"
 
-#: src/prefs/startMenuPreview.js:223
+#: src/prefs/startMenuPreview.js:222
 msgid "Preview of the Start Menu"
 msgstr "开始菜单预览"
 
@@ -3117,145 +3125,161 @@ msgstr "使用快捷键随处搜索"
 msgid "Picture of Spotlight Search"
 msgstr "Spotlight 搜索的图片"
 
-#: src/prefs/taskbarBehaviorGroup.js:38
+#: src/prefs/taskbarBehaviorGroup.js:37
+msgid "Stop Windows at Taskbar"
+msgstr "在任务栏处阻挡窗口"
+
+#: src/prefs/taskbarBehaviorGroup.js:37
+msgid "Stop Windows at Panel"
+msgstr "在面板处阻挡窗口"
+
+#: src/prefs/taskbarBehaviorGroup.js:39
+msgid "Dragged windows stop at the taskbar’s edge instead of sliding behind it"
+msgstr "拖动的窗口停在任务栏边缘，而不是滑到其后面"
+
+#: src/prefs/taskbarBehaviorGroup.js:40
+msgid "Dragged windows stop at the panel’s edge instead of sliding behind it"
+msgstr "拖动的窗口停在面板边缘，而不是滑到其后面"
+
+#: src/prefs/taskbarBehaviorGroup.js:44
 msgid "Choose when the taskbar hides and how it is revealed"
 msgstr "选择任务栏何时隐藏以及如何显示"
 
-#: src/prefs/taskbarBehaviorGroup.js:38
+#: src/prefs/taskbarBehaviorGroup.js:44
 msgid "Choose when the panel hides and how it is revealed"
 msgstr "选择面板何时隐藏以及如何显示"
 
-#: src/prefs/taskbarBehaviorGroup.js:40
+#: src/prefs/taskbarBehaviorGroup.js:46
 msgid ""
 "Keep the taskbar visible, hide it until the pointer reaches its edge, or "
 "hide it while a window overlaps it"
 msgstr "保持任务栏可见、在指针到达其边缘前隐藏，或在窗口与其重叠时隐藏"
 
-#: src/prefs/taskbarBehaviorGroup.js:41
+#: src/prefs/taskbarBehaviorGroup.js:47
 msgid ""
 "Keep the panel visible, hide it until the pointer reaches its edge, or hide "
 "it while a window overlaps it"
 msgstr "保持面板可见、在指针到达其边缘前隐藏，或在窗口与其重叠时隐藏"
 
-#: src/prefs/taskbarBehaviorGroup.js:43
+#: src/prefs/taskbarBehaviorGroup.js:49
 msgid "Choose which windows make the taskbar hide"
 msgstr "选择哪些窗口会使任务栏隐藏"
 
-#: src/prefs/taskbarBehaviorGroup.js:43
+#: src/prefs/taskbarBehaviorGroup.js:49
 msgid "Choose which windows make the panel hide"
 msgstr "选择哪些窗口会使面板隐藏"
 
-#: src/prefs/taskbarBehaviorGroup.js:44
+#: src/prefs/taskbarBehaviorGroup.js:50
 msgid "Let the pointer reveal the hidden taskbar at its screen edge"
 msgstr "当指针到达屏幕边缘时显示隐藏的任务栏"
 
-#: src/prefs/taskbarBehaviorGroup.js:44
+#: src/prefs/taskbarBehaviorGroup.js:50
 msgid "Let the pointer reveal the hidden panel at its screen edge"
 msgstr "让指针在屏幕边缘显示隐藏的面板"
 
-#: src/prefs/taskbarBehaviorGroup.js:46
+#: src/prefs/taskbarBehaviorGroup.js:52
 msgid "Choose how quickly the pointer brings the taskbar back"
 msgstr "选择指针让任务栏重新出现的速度"
 
-#: src/prefs/taskbarBehaviorGroup.js:46
+#: src/prefs/taskbarBehaviorGroup.js:52
 msgid "Choose how quickly the pointer brings the panel back"
 msgstr "选择指针多快将面板唤回"
 
-#: src/prefs/taskbarBehaviorGroup.js:47
+#: src/prefs/taskbarBehaviorGroup.js:53
 msgid "Choose when the taskbar appears at the screen edge"
 msgstr "选择任务栏何时在屏幕边缘出现"
 
-#: src/prefs/taskbarBehaviorGroup.js:47
+#: src/prefs/taskbarBehaviorGroup.js:53
 msgid "Choose when the panel appears at the screen edge"
 msgstr "选择面板何时出现在屏幕边缘"
 
-#: src/prefs/taskbarBehaviorGroup.js:48
+#: src/prefs/taskbarBehaviorGroup.js:54
 msgid "Choose how soon the taskbar hides again"
 msgstr "选择任务栏多快重新隐藏"
 
-#: src/prefs/taskbarBehaviorGroup.js:48
+#: src/prefs/taskbarBehaviorGroup.js:54
 msgid "Choose how soon the panel hides again"
 msgstr "选择面板多久后再次隐藏"
 
-#: src/prefs/taskbarBehaviorGroup.js:49
+#: src/prefs/taskbarBehaviorGroup.js:55
 msgid "How long the taskbar waits after the pointer leaves, in milliseconds"
 msgstr "指针离开后任务栏等待的时长（毫秒）"
 
-#: src/prefs/taskbarBehaviorGroup.js:49
+#: src/prefs/taskbarBehaviorGroup.js:55
 msgid "How long the panel waits after the pointer leaves, in milliseconds"
 msgstr "指针离开后面板等待的时间（毫秒）"
 
-#: src/prefs/taskbarBehaviorGroup.js:53
+#: src/prefs/taskbarBehaviorGroup.js:59
 msgid "Limit Reveal to Taskbar Edge"
 msgstr "限制在任务栏边缘触发显示"
 
-#: src/prefs/taskbarBehaviorGroup.js:53
+#: src/prefs/taskbarBehaviorGroup.js:59
 msgid "Limit Reveal to Panel Edge"
 msgstr "仅在面板边缘显示"
 
-#: src/prefs/taskbarBehaviorGroup.js:55
+#: src/prefs/taskbarBehaviorGroup.js:61
 msgid ""
 "Only reveal a dynamic or floating taskbar when the pointer reaches its edge"
 msgstr "仅当指针到达动态或浮动任务栏的边缘时才显示任务栏"
 
-#: src/prefs/taskbarBehaviorGroup.js:56
+#: src/prefs/taskbarBehaviorGroup.js:62
 msgid ""
 "Only reveal a dynamic or floating panel when the pointer reaches its edge"
 msgstr "仅当指针到达边缘时显示动态或悬浮面板"
 
-#: src/prefs/taskbarBehaviorGroup.js:67
+#: src/prefs/taskbarBehaviorGroup.js:73
 msgid "Menus and Notifications"
 msgstr "菜单和通知"
 
-#: src/prefs/taskbarBehaviorGroup.js:70
+#: src/prefs/taskbarBehaviorGroup.js:76
 msgid "Menus Require Click"
 msgstr "菜单需要点击"
 
-#: src/prefs/taskbarBehaviorGroup.js:72
+#: src/prefs/taskbarBehaviorGroup.js:78
 msgid "Switch between clock, system, and tray menus only when clicked"
 msgstr "仅在点击时切换时钟、系统与托盘菜单"
 
-#: src/prefs/taskbarBehaviorGroup.js:77 src/prefs/taskbarBehaviorGroup.js:141
+#: src/prefs/taskbarBehaviorGroup.js:83 src/prefs/taskbarBehaviorGroup.js:147
 msgid "Align Notifications with the Taskbar"
 msgstr "通知与任务栏对齐"
 
-#: src/prefs/taskbarBehaviorGroup.js:79 src/prefs/taskbarBehaviorGroup.js:143
+#: src/prefs/taskbarBehaviorGroup.js:85 src/prefs/taskbarBehaviorGroup.js:149
 msgid "Follow the taskbar edge and the clock position"
 msgstr "跟随任务栏边缘和时钟位置"
 
-#: src/prefs/taskbarBehaviorGroup.js:106
+#: src/prefs/taskbarBehaviorGroup.js:112
 msgid "Automatic Fallback"
 msgstr "自动回退"
 
-#: src/prefs/taskbarBehaviorGroup.js:114
+#: src/prefs/taskbarBehaviorGroup.js:120
 msgid "Task Manager Application"
 msgstr "任务管理器程序"
 
-#: src/prefs/taskbarBehaviorGroup.js:130 src/prefs/taskbarBehaviorGroup.js:147
+#: src/prefs/taskbarBehaviorGroup.js:136 src/prefs/taskbarBehaviorGroup.js:153
 msgid "Application opened from the taskbar context menu"
 msgstr "从任务栏右键菜单打开的应用程序"
 
-#: src/prefs/taskbarBehaviorGroup.js:136 src/prefs/taskbarBehaviorGroup.js:150
+#: src/prefs/taskbarBehaviorGroup.js:142 src/prefs/taskbarBehaviorGroup.js:156
 msgid "Show Taskbar on All Monitors"
 msgstr "在所有显示器上展示任务栏"
 
-#: src/prefs/taskbarBehaviorGroup.js:138
+#: src/prefs/taskbarBehaviorGroup.js:144
 msgid "Show Activities, applications, clock, and system menu on every monitor"
 msgstr "在每台显示器上展示活动、应用、时钟与系统菜单"
 
-#: src/prefs/taskbarBehaviorGroup.js:141
+#: src/prefs/taskbarBehaviorGroup.js:147
 msgid "Align Notifications with the Panel"
 msgstr "通知与面板对齐"
 
-#: src/prefs/taskbarBehaviorGroup.js:144
+#: src/prefs/taskbarBehaviorGroup.js:150
 msgid "Follow the panel edge and the clock position"
 msgstr "跟随面板边缘和时钟位置"
 
-#: src/prefs/taskbarBehaviorGroup.js:148
+#: src/prefs/taskbarBehaviorGroup.js:154
 msgid "Application opened from the panel context menu"
 msgstr "从面板右键菜单打开的应用程序"
 
-#: src/prefs/taskbarBehaviorGroup.js:150
+#: src/prefs/taskbarBehaviorGroup.js:156
 msgid "Show Panel on All Monitors"
 msgstr "在所有显示器上显示面板"
 
@@ -3275,99 +3299,99 @@ msgstr "仅当前聚焦窗口"
 msgid "Only maximized windows"
 msgstr "仅最大化窗口"
 
-#: src/prefs/windowDodgeGroup.js:70
+#: src/prefs/windowDodgeGroup.js:73
 msgid "Hiding"
 msgstr "隐藏"
 
-#: src/prefs/windowDodgeGroup.js:73
+#: src/prefs/windowDodgeGroup.js:76
 msgid "Visibility"
 msgstr "可见性"
 
-#: src/prefs/windowDodgeGroup.js:75
+#: src/prefs/windowDodgeGroup.js:78
 msgid "Always Shown"
 msgstr "始终显示"
 
-#: src/prefs/windowDodgeGroup.js:76
+#: src/prefs/windowDodgeGroup.js:79
 msgid "Auto-hide"
 msgstr "自动隐藏"
 
-#: src/prefs/windowDodgeGroup.js:77
+#: src/prefs/windowDodgeGroup.js:80
 msgid "Dodge Windows"
 msgstr "躲避窗口"
 
-#: src/prefs/windowDodgeGroup.js:93
+#: src/prefs/windowDodgeGroup.js:96
 msgid "Windows to Dodge"
 msgstr "要躲避的窗口"
 
-#: src/prefs/windowDodgeGroup.js:98
+#: src/prefs/windowDodgeGroup.js:107
 msgid "Reveal and Hide"
 msgstr "显示和隐藏"
 
-#: src/prefs/windowDodgeGroup.js:101
+#: src/prefs/windowDodgeGroup.js:110
 msgid "Reveal on Pointer"
 msgstr "指针触发显示"
 
-#: src/prefs/windowDodgeGroup.js:107
+#: src/prefs/windowDodgeGroup.js:116
 msgid "Reveal"
 msgstr "显示"
 
-#: src/prefs/windowDodgeGroup.js:109
+#: src/prefs/windowDodgeGroup.js:118
 msgid "Instant"
 msgstr "立即"
 
-#: src/prefs/windowDodgeGroup.js:110
+#: src/prefs/windowDodgeGroup.js:119
 msgid "After a Delay"
 msgstr "延迟后"
 
-#: src/prefs/windowDodgeGroup.js:111
+#: src/prefs/windowDodgeGroup.js:120
 msgid "Push Edge"
 msgstr "推动边缘"
 
-#: src/prefs/windowDodgeGroup.js:118
+#: src/prefs/windowDodgeGroup.js:127
 msgid "Reveal Delay"
 msgstr "显示延迟"
 
-#: src/prefs/windowDodgeGroup.js:124
+#: src/prefs/windowDodgeGroup.js:133
 msgid "How long the pointer rests on the edge, in milliseconds"
 msgstr "指针在边缘停留的时长（毫秒）"
 
-#: src/prefs/windowDodgeGroup.js:134
+#: src/prefs/windowDodgeGroup.js:143
 msgid ""
 "How far to push past the edge before revealing. Turns off the bottom hot "
 "edge when placed at the bottom."
 msgstr "显示前需要越过边缘推动的距离。放置在底部时会关闭底部热区。"
 
-#: src/prefs/windowDodgeGroup.js:138
+#: src/prefs/windowDodgeGroup.js:147
 msgid "Reveal Over Fullscreen Apps"
 msgstr "在全屏应用程序上方显示"
 
-#: src/prefs/windowDodgeGroup.js:150
+#: src/prefs/windowDodgeGroup.js:159
 msgid "Reveal in Overview"
 msgstr "在概览中显示"
 
-#: src/prefs/windowDodgeGroup.js:157
+#: src/prefs/windowDodgeGroup.js:166
 msgid "Hide Delay"
 msgstr "隐藏延迟"
 
-#: src/prefs/windowDodgeGroup.js:176
+#: src/prefs/windowDodgeGroup.js:187
 msgid "Show the auto-hidden taskbar or Dock while the Overview is open"
 msgstr "在概览打开时显示自动隐藏的任务栏或 Dock"
 
-#: src/prefs/windowDodgeGroup.js:177
+#: src/prefs/windowDodgeGroup.js:188
 msgid "Show the auto-hidden panel or Dock while the Overview is open"
 msgstr "概览打开时显示自动隐藏的面板或 Dock"
 
-#: src/prefs/windowDodgeGroup.js:180
+#: src/prefs/windowDodgeGroup.js:191
 msgid ""
 "Allow the pointer to reveal the taskbar or Dock over fullscreen applications"
 msgstr "允许指针在全屏应用程序上方显示任务栏或 Dock"
 
-#: src/prefs/windowDodgeGroup.js:181
+#: src/prefs/windowDodgeGroup.js:192
 msgid ""
 "Allow the pointer to reveal the panel or Dock over fullscreen applications"
 msgstr "允许指针在全屏应用上方显示面板或 Dock"
 
-#: src/prefs/windowDodgeGroup.js:206
+#: src/prefs/windowDodgeGroup.js:218
 msgid "Needs the Fit to Contents shape or Floating"
 msgstr "需要“适应内容”形状或“悬浮”"
 

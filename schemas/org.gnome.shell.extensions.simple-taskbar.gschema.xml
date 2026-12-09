@@ -52,6 +52,10 @@
       <default>false</default>
       <summary>Hide the panel when selected windows overlap it</summary>
     </key>
+    <key name="panel-stop-windows-enabled" type="b">
+      <default>false</default>
+      <summary>Stop dragged windows at the panel instead of letting them slide behind it</summary>
+    </key>
     <key name="panel-dodge-windows-mode" type="s">
       <choices>
         <choice value="all-windows"/>

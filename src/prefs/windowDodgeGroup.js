@@ -39,6 +39,9 @@ export function addWindowDodgeGroup(
         modeKey,
         pointerRevealKey,
         autohideKey,
+        stopWindowsKey,
+        stopWindowsTitle,
+        stopWindowsTooltip,
         autoHideKeys: keys,
         positionKey,
         visibilityDescription,
@@ -94,6 +97,12 @@ export function addWindowDodgeGroup(
         choices: windowDodgeModeChoices(),
     }, connectSettings);
     addIcon(modeRow, 'focus-windows-symbolic');
+    const stopWindowsRow = addCardSwitch(visibilityCard, settings, {
+        key: stopWindowsKey,
+        title: '',
+        tooltip: '',
+        iconName: 'window-restore-symbolic',
+    });
 
     const reveal = addCardGroup(page, {title: _('Reveal and Hide')});
     const pointerRevealRow = addCardSwitch(reveal, settings, {
@@ -166,6 +175,8 @@ export function addWindowDodgeGroup(
         [visibilityCard.group, 'tooltip_text', visibilityDescription],
         [visibilityRow, 'tooltip_text', visibilityTooltip],
         [modeRow, 'tooltip_text', modeSubtitle],
+        [stopWindowsRow, 'title', stopWindowsTitle],
+        [stopWindowsRow, 'tooltip_text', stopWindowsTooltip],
         [reveal.group, 'tooltip_text', timingDescriptions.reveal],
         [pointerRevealRow, 'tooltip_text', pointerRevealSubtitle],
         [revealModeRow, 'tooltip_text', timingDescriptions.revealMode],
@@ -197,6 +208,7 @@ export function addWindowDodgeGroup(
         visibilityCard.group.sensitive = isAvailable();
         reveal.group.sensitive = isAvailable();
         modeRow.visible = dodge;
+        stopWindowsRow.visible = !autohide && !dodge;
         reveal.group.visible = autohide || dodge;
         for (const row of [revealModeRow, fullscreenRow])
             row.visible = revealable;
